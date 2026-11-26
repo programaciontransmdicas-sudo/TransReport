@@ -11,7 +11,7 @@ import {
   hidratarVehiculo,
 } from "./repository.js";
 import { randomUUID } from "node:crypto";
-import { VISTAS, CHECKS } from "./schemas.js";
+import { VISTAS, VISTAS_ESPEJOS, CHECKS } from "./schemas.js";
 import { instante } from "../../utils/validaciones.js";
 import {
   exigir,
@@ -41,8 +41,10 @@ export function crearVehiculosService({ almacen }) {
     return { vehiculoPlaca: filas[0]?.placa || null };
   }
   async function movimiento(c, datos, tipo, archivos, intentadas) {
-    exigirCamposArchivos(archivos, Object.keys(VISTAS));
-    for (const campo of Object.keys(VISTAS))
+    const vistasOperacion = tipo === "INGRESO" && datos.incluyeEspejos
+      ? { ...VISTAS, ...VISTAS_ESPEJOS } : VISTAS;
+    exigirCamposArchivos(archivos, [...Object.keys(vistasOperacion), ...(tipo === "INGRESO" ? ["evidencias"] : [])]);
+    for (const campo of Object.keys(vistasOperacion))
       seleccionarArchivos(archivos, campo, { min: 1, max: 1 });
     const evento = tipo === "INGRESO" ? datos : datos.salida;
     const id = randomUUID(),
@@ -67,7 +69,7 @@ export function crearVehiculosService({ almacen }) {
       evento.precintos || "",
       evento.observaciones || "",
     ]);
-    const vistas = Object.entries(VISTAS);
+    const vistas = Object.entries(vistasOperacion);
     const guardadas = await guardarArchivos({
       cliente: c, almacen, tipo: "vehiculos", registroId: datos.id, base: datos.base,
       fotos: vistas.map(([campo]) => archivos.find((f) => f.campo === campo)), intentadas,
@@ -84,8 +86,13 @@ export function crearVehiculosService({ almacen }) {
   return {
     async ingreso(c, d, files, dispositivo, intentadas) {
       const base = baseAutorizada(d.base, dispositivo);
-      exigirCamposArchivos(files, Object.keys(VISTAS));
-      for (const campo of Object.keys(VISTAS))
+      // Las versiones antiguas sin el indicador conservan sus envíos pendientes.
+      const vistasIngreso = d.incluyeEspejos ? { ...VISTAS, ...VISTAS_ESPEJOS } : VISTAS;
+      exigirCamposArchivos(files, [...Object.keys(vistasIngreso), "evidencias"]);
+      const evidencias = seleccionarArchivos(files, "evidencias", { max: 10 });
+      exigir(d.desviacion === "Sí" || (!d.descripcionDesviacion && !evidencias.length), "Las evidencias requieren indicar que existe una desviación.");
+      exigir(d.desviacion !== "Sí" || d.descripcionDesviacion, "Describa la desviación encontrada.");
+      for (const campo of Object.keys(vistasIngreso))
         seleccionarArchivos(files, campo, { min: 1, max: 1 });
       await bloquear(c, `placa:${d.placa}`);
       exigir(
@@ -93,8 +100,9 @@ export function crearVehiculosService({ almacen }) {
         "Esta unidad ya tiene un ingreso abierto.",
         409,
       );
+      const { incluyeEspejos, ...informacion } = d;
       const datos = {
-        ...d,
+        ...informacion,
         ...(await maestros(c, d)),
         id: d.id || randomUUID(),
         base,
@@ -106,7 +114,11 @@ export function crearVehiculosService({ almacen }) {
         fotos: {},
       };
       const row = await guardarVehiculo(c, datos, { nuevo: true });
-      datos.fotos = await movimiento(c, datos, "INGRESO", files, intentadas);
+      datos.fotos = await movimiento(c, { ...datos, incluyeEspejos }, "INGRESO", files, intentadas);
+      if (d.desviacion === "Sí") {
+        const guardadas = await guardarArchivos({ cliente: c, almacen, tipo: "vehiculos", registroId: datos.id, base, fotos: evidencias, intentadas });
+        datos.fotosDesviacion = guardadas.map(({ referencia }) => referencia);
+      }
       await actualizarDatosVehiculo(c, datos.id, datos);
       return { ...row, datos };
     },

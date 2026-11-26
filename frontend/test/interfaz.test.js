@@ -243,7 +243,9 @@ test("acceso automático sin token, formularios y recuperación persistente", as
   await pulsar("Inicio");
   await abrirControl("Vehículos");
   await pulsar("Registrar ingreso");
-  assert.equal(document.querySelectorAll('input[type="file"]').length, 10);
+  assert.equal(document.querySelectorAll('input[type="file"]').length, 12);
+  assert.match(document.body.textContent, /Estado de los espejos/);
+  assert.doesNotMatch(document.body.textContent, /Controles realizados/);
   await pulsar("Volver");
   await pulsar("Registrar salida");
   assert.equal(document.querySelectorAll('input[type="file"]').length, 10);
@@ -267,7 +269,7 @@ test("acceso automático sin token, formularios y recuperación persistente", as
   await enviarFormulario();
   assert.equal(boton("Recuperar envío"), undefined, "Un envío en curso no debe mostrarse como pendiente");
   assert.equal(filas.relevos.length, 1);
-  await act(async () => { await new Promise(r => setTimeout(r, 2300)); });
+  await act(async () => { for (let n = 0; n < 40 && recibidas.filter(r => r.tipo === "relevos").length < 2; n++) await new Promise(r => setTimeout(r, 100)); });
   assert.equal(filas.relevos.length, 1);
   const dos = recibidas.filter((r) => r.tipo === "relevos");
   assert.equal(dos.length, 2);

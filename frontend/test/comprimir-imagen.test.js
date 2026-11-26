@@ -18,3 +18,12 @@ test('conserva el original si no se puede comprimir, si no ahorra o no es JPEG',
  const png={blob:new Blob(['png'],{type:'image/png'}),nombre:'x.png'};
  assert.equal(await comprimirImagen(png,entorno),png);
 });
+
+test('una foto JPEG mayor a 5 MB se reduce antes de validarla y conserva el nombre', async () => {
+ const { prepararFotoSeleccionada } = await import('../src/services/api/comprimirImagen.js');
+ const original = new File([new Uint8Array(6 * 1024 * 1024)], 'celular.jpg', {type:'image/jpeg',lastModified:1000});
+ const entorno = {File, createImageBitmap:async()=>({width:3000,height:2000,close(){}}),document:{createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:fn=>fn(new Blob(['foto'],{type:'image/jpeg'}))})}};
+ const reducido=await prepararFotoSeleccionada(original,entorno);
+ assert.equal(reducido.name,'celular.jpg'); assert.equal(reducido.size,4); assert.equal(reducido.lastModified,1000);
+ assert.equal(await prepararFotoSeleccionada(original,{}),original);
+});

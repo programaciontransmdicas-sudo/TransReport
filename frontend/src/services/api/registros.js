@@ -137,11 +137,14 @@ export function ingresarVehiculo(entrada) {
     "controles",
     "precintos",
     "observaciones",
+    "incluyeEspejos",
+    "desviacion",
+    "descripcionDesviacion",
   ]);
   return api.enviar(
     "/api/vehiculos/ingresos",
     datos,
-    fotosVehiculo(entrada.fotos),
+    [...fotosVehiculo(entrada.fotos), ...(entrada.fotosEspejos || []).flatMap((foto, i) => adjuntos(`espejo${i + 1}`, [foto])), ...adjuntos("evidencias", entrada.fotosDesviacion || [])],
   );
 }
 export function salirVehiculo({ ingreso, identificacion, salida, idNuevo }) {

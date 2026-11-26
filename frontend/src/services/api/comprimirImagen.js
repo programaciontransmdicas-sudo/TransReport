@@ -23,3 +23,14 @@ export async function comprimirImagen(archivo, entorno = globalThis) {
     imagen?.close?.();
   }
 }
+
+// Conserva el nombre para las vistas previas y los reintentos.
+export async function prepararFotoSeleccionada(archivo, entorno = globalThis) {
+  if (!archivo || archivo.type !== 'image/jpeg' || archivo.size <= 5 * 1024 * 1024) return archivo;
+  const preparado = await comprimirImagen({ blob: archivo, nombre: archivo.name }, entorno);
+  if (preparado.blob === archivo) return archivo;
+  if (typeof entorno.File !== 'function') return archivo;
+  return new entorno.File([preparado.blob], archivo.name, {
+    type: preparado.blob.type, lastModified: archivo.lastModified,
+  });
+}

@@ -16,6 +16,7 @@ export const VISTAS = {
   posterior: "Parte posterior",
   cabina: "Interior de cabina",
 };
+export const VISTAS_ESPEJOS = { espejo1: "Espejos 1", espejo2: "Espejos 2" };
 export const CHECKS = [
   "Implementación completa",
   "Freno de mano, motor apagado y tacos colocados",
@@ -50,6 +51,9 @@ export const vehiculoIngreso = z
     controles,
     precintos: opcional,
     observaciones: opcional,
+    incluyeEspejos: z.literal(true).optional(),
+    desviacion: z.enum(["Sí", "No"]).optional(),
+    descripcionDesviacion: opcional,
   })
   .strict();
 export const vehiculoSalida = z

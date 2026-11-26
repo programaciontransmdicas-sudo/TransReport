@@ -24,6 +24,7 @@ export function crearPersonalController(deps) {
         LEFT JOIN public.cliente_operaciones co ON co.id::text = to_jsonb(p)->>'cliente_operacion_id'
         LEFT JOIN public.clientes c ON c.id = co.cliente_id
         WHERE lower(btrim(p.estado))='activo' AND p.dni::text ~ '^[0-9]{8}$'
+          AND ($1::boolean OR COALESCE(to_jsonb(p)->>'area', '') NOT ILIKE '%mantenimiento%')
           AND ($1::boolean OR NOT EXISTS (
             SELECT 1 FROM transreport.registros r WHERE r.tipo='personal'
               AND r.datos->>'dni'=p.dni::text AND r.datos->>'estado'='En instalaciones'

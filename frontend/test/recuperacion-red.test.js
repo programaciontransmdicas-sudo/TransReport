@@ -23,7 +23,7 @@ for(const estado of [502,503,504])test(`HTTP ${estado} conserva datos, fotos y c
 
 test('un fallo temporal se reintenta con la misma clave y los mismos archivos', async () => {
  const cola=memoria(), llamadas=[], esperas=[];
- const c=crearCliente({configuracion:()=>({servidor:'http://localhost:5173',dispositivo:{id:'equipo'}}),cola,notificarCambio(){},esperar:async ms=>esperas.push(ms),transporte:async(_url,opts)=>{
+ const c=crearCliente({configuracion:()=>({servidor:'http://localhost:5173',dispositivo:{id:'equipo'}}),cola,notificarCambio(){},aleatorio:()=>0,esperar:async ms=>esperas.push(ms),transporte:async(_url,opts)=>{
   llamadas.push(opts); if(llamadas.length===1) throw new Error('corte');
   return new Response(JSON.stringify({registro:{id:'ok'}}),{status:200});
  }});
@@ -40,7 +40,7 @@ test('si falla el reintento, conserva el envío; un error de autorización no se
   const cola=memoria(); let intentos=0;
   const c=crearCliente({configuracion:()=>({servidor:'http://localhost',dispositivo:{id:'equipo'}}),cola,notificarCambio(){},esperar:async()=>{},transporte:async()=>{intentos++;return new Response(JSON.stringify({mensaje:'Error'}),{status});}});
   await assert.rejects(c.enviar('/api/rondas',{nombre:'Prueba'}));
-  assert.equal(intentos,status===503?2:1); assert.ok(await cola.leer());
+  assert.equal(intentos,status===503?3:1); assert.ok(await cola.leer());
  }
 });
 
@@ -48,4 +48,22 @@ test('errores del servidor muestran la referencia para localizar el problema',as
  const referencia='11111111-1111-4111-8111-111111111111';
  const c=crearCliente({configuracion:()=>({servidor:'http://localhost',dispositivo:{id:'equipo'}}),notificarCambio(){},transporte:async()=>new Response(JSON.stringify({mensaje:'Error interno',solicitudId:referencia}),{status:500})});
  await assert.rejects(c.obtener('/api/personal/accesos'),e=>e.estado===500 && e.message.includes(referencia));
+});
+
+test('dos rechazos temporales se reintentan con la misma clave y los mismos archivos', async () => {
+ const cola=memoria(), claves=[], esperas=[];
+ const c=crearCliente({configuracion:()=>({servidor:'http://localhost',dispositivo:{id:'equipo'}}),cola,notificarCambio(){},aleatorio:()=>0,esperar:async ms=>esperas.push(ms),transporte:async(_url,opts)=>{
+  claves.push(opts.headers['Idempotency-Key']);
+  return claves.length < 3 ? new Response(JSON.stringify({mensaje:'Ocupado'}),{status:503}) : new Response(JSON.stringify({registro:{id:'ok'}}),{status:200});
+ }});
+ assert.equal((await c.enviar('/api/rondas',{nombre:'Prueba'})).id,'ok');
+ assert.deepEqual(esperas,[2000,4000]); assert.equal(new Set(claves).size,1); assert.equal(await cola.leer(),null);
+});
+
+test('avisa si todos los archivos juntos exceden 30 MiB antes de reservar o enviar', async () => {
+ let reservado=false, peticiones=0;
+ const c=crearCliente({configuracion:()=>({servidor:'http://localhost',dispositivo:{id:'equipo'}}),notificarCambio(){},cola:{reservar:async()=>{reservado=true;}},transporte:async()=>{peticiones++;}});
+ const foto=new Blob([new Uint8Array(4 * 1024 * 1024 + 1)],{type:'image/png'});
+ await assert.rejects(c.enviar('/api/vehiculos/ingresos',{},Array.from({length:8},(_,i)=>({campo:`foto${i}`,nombre:'foto.png',blob:foto}))),e=>e.estado===413 && /30 MB/.test(e.message));
+ assert.equal(reservado,false);assert.equal(peticiones,0);
 });

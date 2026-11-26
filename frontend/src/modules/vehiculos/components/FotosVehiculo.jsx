@@ -1,3 +1,4 @@
+import { prepararFotoSeleccionada } from "../../../services/api/comprimirImagen.js";
 import IconoApp from "../../../components/comunes/IconoApp.jsx";
 import { useEffect, useState } from "react";
 
@@ -7,6 +8,7 @@ export { VISTAS };
 function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
+  const [procesando, setProcesando] = useState(false);
 
   useEffect(() => {
     if (!archivo) {
@@ -20,13 +22,14 @@ function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
     return () => URL.revokeObjectURL(direccion);
   }, [archivo]);
 
-  function seleccionar(evento) {
-    const archivoNuevo = evento.target.files[0];
+  async function seleccionar(evento) {
+    const control = evento.currentTarget;
+    let archivoNuevo = control.files[0];
 
     // Permite volver a seleccionar el mismo archivo.
     evento.target.value = "";
 
-    if (!archivoNuevo) return;
+    if (!archivoNuevo || procesando) return;
 
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(archivoNuevo.type)
@@ -35,6 +38,13 @@ function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
       return;
     }
 
+    if (archivoNuevo.type === "image/jpeg" && archivoNuevo.size > 5 * 1024 * 1024) {
+      setProcesando(true);
+      setError("Procesando la fotografía, espere un momento.");
+      control.setCustomValidity("Espere a que termine de procesarse la fotografía.");
+      try { archivoNuevo = await prepararFotoSeleccionada(archivoNuevo); }
+      finally { control.setCustomValidity(""); setProcesando(false); }
+    }
     if (archivoNuevo.size > 5 * 1024 * 1024) {
       setError("La imagen debe pesar como máximo 5 MB.");
       return;
@@ -60,11 +70,11 @@ function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
       <div className="acciones-foto">
         <label className="seleccionar-foto">
           Tomar foto
-          <input type="file" aria-label={`Tomar fotografía: ${vista}`} accept="image/*" capture="environment" onChange={seleccionar} />
+          <input type="file" onInvalid={e => { if (procesando) { e.preventDefault(); setError("Espere a que termine de procesarse la fotografía."); } }} aria-label={`Tomar fotografía: ${vista}`} accept="image/*" capture="environment" onChange={seleccionar} />
         </label>
         <label className="seleccionar-foto">
           {archivo ? "Cambiar archivo" : "Elegir archivo"}
-          <input type="file" aria-label={`Elegir fotografía: ${vista}`} accept="image/jpeg,image/png,image/webp" onChange={seleccionar} />
+          <input type="file" onInvalid={e => { if (procesando) { e.preventDefault(); setError("Espere a que termine de procesarse la fotografía."); } }} aria-label={`Elegir fotografía: ${vista}`} accept="image/jpeg,image/png,image/webp" onChange={seleccionar} />
         </label>
       </div>
 

@@ -84,3 +84,19 @@ test('ingreso de vehículo busca y exige seleccionar un agente de seguridad', as
   await act(async () => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
   assert.match(document.body.textContent, /Faltan fotografías/);
 });
+
+test('desviación muestra descripción y fotos solo al elegir Sí', async () => {
+  await act(async () => root.render(h(IngresoVehiculo, { onGuardar: () => {}, onVolver: () => {} })));
+  const boton = document.getElementById('desviacion');
+  assert.ok(boton);
+  assert.equal(document.getElementById('descripcionDesviacion'), null);
+  await act(async () => boton.click());
+  const si = [...boton.parentElement.querySelectorAll('[role=option]')].find(o => o.textContent === 'Sí');
+  await act(async () => si.click());
+  assert.ok(document.getElementById('descripcionDesviacion'));
+  assert.match(document.body.textContent, /Fotos de la desviación/);
+  await act(async () => boton.click());
+  const no = [...boton.parentElement.querySelectorAll('[role=option]')].find(o => o.textContent === 'No');
+  await act(async () => no.click());
+  assert.equal(document.getElementById('descripcionDesviacion'), null);
+});

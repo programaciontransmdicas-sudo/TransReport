@@ -101,7 +101,7 @@ before(async () => {
       }
     },
   };
-assert.equal((await aplicarMigraciones(pool)).length, 12);
+assert.equal((await aplicarMigraciones(pool)).length, 13);
   assert.equal((await aplicarMigraciones(pool)).length, 0);
   for (const [ip, base, activo] of [
     [ipA, "Peruarbo", true],
@@ -1104,4 +1104,18 @@ test('relevo nuevo sin observaciones conserva varios equipos y acepta el formato
   const anterior = await enviar('/relevos',{...actual,observaciones:'Dato hist\u00f3rico'});
   assert.equal(anterior.status,201);
   assert.equal(anterior.body.registro.observaciones,'Dato hist\u00f3rico');
+});
+
+test('ingreso con desviación conserva descripción e imágenes y valida sus datos', async () => {
+  const fotos=[...cinco(),['espejo1',png,'espejo1.png'],['espejo2',png,'espejo2.png']];
+  const sinDescripcion=await enviar('/vehiculos/ingresos',ingreso('DVN001',{incluyeEspejos:true,desviacion:'Sí'}),{archivos:fotos});
+  assert.ok(sinDescripcion.status>=400);
+  const entrada=ingreso('DVN001',{incluyeEspejos:true,desviacion:'Sí',descripcionDesviacion:'Espejo dañado'});
+  const r=ok(await enviar('/vehiculos/ingresos',entrada,{archivos:[...fotos,['evidencias',png,'desviacion.png']]}));
+  assert.equal(r.fotosDesviacion.length,1);
+  const detalle=(await obtener(`/vehiculos/${r.id}`)).body.registro;
+  assert.equal(detalle.descripcionDesviacion,'Espejo dañado');
+  assert.equal(detalle.fotosDesviacion.length,1);
+  const noPermitido=await enviar('/vehiculos/ingresos',ingreso('DVN002',{desviacion:'No'}),{archivos:[...cinco(),['evidencias',png,'foto.png']]});
+  assert.ok(noPermitido.status>=400);
 });

@@ -1,3 +1,5 @@
+import "./ingreso-fotos.css";
+import { SeleccionarAdjuntos } from "../../../components/comunes/ElementosControl.jsx";
 import { useCatalogos } from "../../configuracion/catalogo.js";
 import { useOperacionVehiculo } from "../../../components/catalogos/useOperacionVehiculo.js";
 import Selector from "../../../components/comunes/Selector.jsx";
@@ -83,11 +85,6 @@ const campos = [
   },
 ];
 
-const controles = [
-  "Implementación completa",
-  "Freno de mano, motor apagado y tacos colocados",
-];
-
 import { fechaLocal } from "../../../utils/registros.js";
 
 function formatearPlaca(valor) {
@@ -104,6 +101,9 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
   const vinculoConductor = useVinculoPersona(formulario, 'conductor', 'dni');
   const vinculoOperacion = useOperacionVehiculo(formulario);
   const [fotos, setFotos] = useState({});
+  const [fotosEspejos, setFotosEspejos] = useState([]);
+  const [desviacion, setDesviacion] = useState("");
+  const [fotosDesviacion, setFotosDesviacion] = useState([]);
   const [error, setError] = useState("");
 
   function cambiarFoto(vista, archivo) {
@@ -142,6 +142,20 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
       return;
     }
 
+    if (fotosEspejos.length !== 2) {
+      setError("Adjunte las dos fotografías del estado de los espejos.");
+      return;
+    }
+
+    if (!desviacion) {
+      setError("Indique si encontró una desviación.");
+      return;
+    }
+    const descripcionDesviacion = desviacion === "Sí" ? String(formulario.get("descripcionDesviacion") || "").trim() : "";
+    if (desviacion === "Sí" && !descripcionDesviacion) {
+      setError("Describa la desviación encontrada.");
+      return;
+    }
     onGuardar({
       ...datos,
       ...(formulario.get("clienteOperacionId") ? { clienteOperacionId: Number(formulario.get("clienteOperacionId")) } : {}),
@@ -152,6 +166,11 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
       controles: formulario.getAll("controles"),
       observaciones: String(formulario.get("observaciones") || "").trim(),
       estado: "En base",
+      desviacion,
+      descripcionDesviacion,
+      fotosDesviacion: desviacion === "Sí" ? fotosDesviacion : [],
+      incluyeEspejos: true,
+      fotosEspejos,
       fotos,
     });
   }
@@ -289,22 +308,35 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
         ))}
 
         <FotosVehiculo fotos={fotos} onCambiar={cambiarFoto} />
-
-        <fieldset className="controles">
-          <legend>Controles realizados</legend>
-
-          {controles.map((control) => (
-            <label className="control" key={control}>
-              <input type="checkbox" name="controles" value={control} />
-              <span>{control}</span>
-            </label>
-          ))}
-        </fieldset>
+        <section className="seccion-formulario espejos-ingreso">
+          <div className="cabecera-seccion"><h3>Estado de los espejos</h3></div>
+          <div className="ingreso-evidencias-contenido">
+            <p className="ingreso-evidencias-ayuda">Adjunta dos fotografías para mostrar el estado de los espejos.</p>
+            <SeleccionarAdjuntos titulo="Elegir fotos" archivos={fotosEspejos} onCambiar={setFotosEspejos} obligatorio maximo={2} />
+            <p className="ingreso-evidencias-contador" role="status">{fotosEspejos.length} de 2 fotografías añadidas</p>
+          </div>
+        </section>
 
         <div className="campo">
           <label id="etiqueta-observaciones" htmlFor="observaciones">Observaciones</label>
           <textarea id="observaciones" name="observaciones" rows={3} />
         </div>
+
+        <section className="seccion-formulario ingreso-desviacion">
+          <div className="cabecera-seccion"><h3>Desviaciones</h3></div>
+          <div className="ingreso-evidencias-contenido">
+          <div className="campo">
+            <label id="etiqueta-desviacion" htmlFor="desviacion">¿Se encontró una desviación? *</label>
+            <Selector id="desviacion" value={desviacion} onChange={(e) => { setDesviacion(e.target.value); setError(""); }} aria-label="¿Se encontró una desviación?" required>
+              <option value="">Seleccione...</option><option value="Sí">Sí</option><option value="No">No</option>
+            </Selector>
+          </div>
+          {desviacion === "Sí" && <>
+            <div className="campo"><label htmlFor="descripcionDesviacion">Descripción de la desviación *</label><textarea id="descripcionDesviacion" name="descripcionDesviacion" rows={3} maxLength={10000} required /></div>
+            <SeleccionarAdjuntos titulo="Fotos de la desviación" archivos={fotosDesviacion} onCambiar={setFotosDesviacion} maximo={10} />
+          </>}
+          </div>
+        </section>
 
         {error && (
           <p className="mensaje-error" role="alert">

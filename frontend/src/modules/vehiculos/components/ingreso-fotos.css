@@ -1,0 +1,86 @@
+/* Evidencias del ingreso: tarjetas compactas y controles cómodos al tacto. */
+.ingreso-evidencias-contenido {
+  padding: 20px 22px 22px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ingreso-evidencias-ayuda {
+  margin: 0;
+  color: #716c83;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ingreso-evidencias-contenido .campo { min-width: 0; margin: 0; }
+.ingreso-evidencias-contenido .seleccion-adjuntos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+}
+.ingreso-evidencias-contenido .carga-archivo {
+  min-width: 0;
+  min-height: 96px;
+  padding: 14px 8px;
+  margin: 0;
+  border-radius: 14px;
+  text-align: center;
+}
+.ingreso-evidencias-contenido .seleccion-adjuntos > small,
+.ingreso-evidencias-contenido .seleccion-adjuntos > .mensaje-error,
+.ingreso-evidencias-contenido .adjunto-seleccionado { grid-column: 1 / -1; }
+.ingreso-evidencias-contenido .adjunto-seleccionado {
+  position: relative;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #e8e3f3;
+  border-radius: 14px;
+  background: #faf9fd;
+}
+.ingreso-evidencias-contenido .archivo-control {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0;
+  border: 0;
+}
+.ingreso-evidencias-contenido .archivo-control img {
+  grid-row: 1 / span 2;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.ingreso-evidencias-contenido .archivo-control p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ingreso-evidencias-contenido .archivo-control a {
+  min-height: 0;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.ingreso-evidencias-contenido .quitar-foto {
+  min-height: 36px;
+  padding: 6px 10px;
+  margin: 6px 0 0 76px;
+  border-radius: 9px;
+}
+.ingreso-evidencias-contador {
+  justify-self: start;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #f0edff;
+  color: #624bc1;
+  font-size: 12px;
+  font-weight: 700;
+}
+@media (max-width: 480px) {
+  .ingreso-evidencias-contenido { padding: 16px; }
+  .ingreso-evidencias-contenido .carga-archivo { min-height: 88px; }
+}

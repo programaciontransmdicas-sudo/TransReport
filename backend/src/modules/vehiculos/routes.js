@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { crearVehiculosController } from "./controller.js";
 import { parametrosOperacion } from "../../middlewares/parametrosOperacion.js";
-import { VISTAS } from "./schemas.js";
+import { VISTAS, VISTAS_ESPEJOS } from "./schemas.js";
 export function crearVehiculosRoutes(deps) {
   const router = Router();
   const controller = crearVehiculosController(deps);
@@ -12,7 +12,7 @@ export function crearVehiculosRoutes(deps) {
   router.post(
     "/ingresos",
     parametrosOperacion,
-    carga(Object.keys(VISTAS)),
+    carga([...Object.keys(VISTAS), ...Object.keys(VISTAS_ESPEJOS), "evidencias"]),
     controller.registrarIngreso,
   );
   router.post(

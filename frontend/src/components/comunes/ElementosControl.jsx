@@ -1,3 +1,4 @@
+import { prepararFotoSeleccionada } from "../../services/api/comprimirImagen.js";
 import Selector from "./Selector.jsx";
 import { useEffect, useRef, useState } from "react";
 import { BuscadorCatalogo, useVinculoPersona } from "../catalogos/BuscadorCatalogo.jsx";
@@ -447,13 +448,16 @@ export function SeleccionarAdjuntos({
   multiple = true,
   obligatorio = false,
   soloSustento = false,
+  maximo = 20,
 }) {
   const [error, setError] = useState("");
+  const [procesando, setProcesando] = useState(false);
   const id = "adjuntos-" + titulo.replace(/\W/g, "");
-  function elegir(e) {
-    const nuevos = [...e.target.files];
+  async function elegir(e) {
+    const control = e.currentTarget;
+    let nuevos = [...control.files];
     e.target.value = "";
-    if (!nuevos.length) return;
+    if (!nuevos.length || procesando) return;
     const validos = soloSustento
       ? nuevos.every(
           (f) =>
@@ -475,16 +479,23 @@ export function SeleccionarAdjuntos({
       );
       return;
     }
+    if (nuevos.some((f) => f.type === "image/jpeg" && f.size > 5 * 1024 * 1024)) {
+      setProcesando(true);
+      setError("Procesando fotografías, espere un momento.");
+      control.setCustomValidity("Espere a que termine de procesarse la fotografía.");
+      try { nuevos = await Promise.all(nuevos.map((f) => prepararFotoSeleccionada(f))); }
+      finally { control.setCustomValidity(""); setProcesando(false); }
+    }
     if (nuevos.some((f) => f.size > 5 * 1024 * 1024)) {
       setError("Cada archivo debe pesar como máximo 5 MB.");
       return;
     }
     const todos = multiple ? [...archivos, ...nuevos] : nuevos;
     if (
-      todos.length > 20 ||
+      todos.length > maximo ||
       todos.reduce((n, a) => n + a.size, 0) > 30 * 1024 * 1024
     ) {
-      setError("Máximo 20 archivos y 30 MB por envío.");
+      setError(`Máximo ${maximo} archivos y 30 MB por envío.`);
       return;
     }
     setError("");
@@ -502,6 +513,7 @@ export function SeleccionarAdjuntos({
         <input
           id={id}
           type="file"
+          onInvalid={e => { if (procesando) { e.preventDefault(); setError("Espere a que termine de procesarse la fotografía."); } }}
           accept={
             soloSustento
               ? ".pdf,image/jpeg,image/png,image/webp"
@@ -518,7 +530,7 @@ export function SeleccionarAdjuntos({
           <IconoApp nombre="camara" />
           <strong>Tomar foto</strong>
           <span>Abrir la cámara del dispositivo</span>
-          <input type="file" accept="image/*" capture="environment" onChange={elegir} />
+          <input type="file" accept="image/*" capture="environment" onChange={elegir} onInvalid={e => { if (procesando) { e.preventDefault(); setError("Espere a que termine de procesarse la fotografía."); } }} />
         </label>
       )}
       <small>Máximo 5 MB por archivo.</small>

@@ -23,7 +23,8 @@ export function crearCliente({
   transporte = (...args) => fetch(...args),
   cola = pendientes,
   notificarCambio = notificar,
-  reintentos = 1,
+  reintentos = 2,
+  aleatorio = Math.random,
   esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   let enviando = false;
@@ -131,7 +132,7 @@ export function crearCliente({
         const temporal = error instanceof ErrorApi &&
           [0, 408, 429, 502, 503, 504].includes(error.estado);
         if (!temporal || intento >= reintentos) throw error;
-        await esperar(2000 * (intento + 1));
+        await esperar(2000 * (intento + 1) + Math.floor(aleatorio() * 1000));
       }
     }
   }
@@ -149,6 +150,8 @@ export function crearCliente({
           throw new ErrorApi("El equipo aún no está autorizado.", 403);
         const archivosPreparados = [];
         for (const archivo of archivos) archivosPreparados.push(await comprimirImagen(archivo));
+        if (archivosPreparados.reduce((total, archivo) => total + archivo.blob.size, 0) > 30 * 1024 * 1024)
+          throw new ErrorApi("Las fotografías y archivos suman más de 30 MB. Reduzca o retire algunos archivos.", 413);
         const envio = {
           clave: nuevoId(),
           ruta,

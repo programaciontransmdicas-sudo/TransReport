@@ -73,9 +73,9 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
       ))}
     </dl>
   );
-  const fotos = (archivos) => (
+  const fotos = (archivos, incluirEspejos = false) => (
     <div className="cuadricula-fotos">
-      {VISTAS.map((vista) =>
+      {[...VISTAS, ...(incluirEspejos ? ["Espejos 1", "Espejos 2"] : [])].map((vista) =>
         archivos?.[vista] ? (
           <FotografiaGuardada
             key={vista}
@@ -103,18 +103,15 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
       {lista(datos)}
       {!sinIngreso && (
         <>
-          <h3>Controles realizados al ingreso</h3>
-          {vehiculo.controles?.length ? (
-            <ul>
-              {vehiculo.controles.map((control) => (
-                <li key={control}>{control}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No se marcaron controles.</p>
+          {vehiculo.controles?.length > 0 && (
+            <>
+              <h3>Controles realizados al ingreso</h3>
+              <ul>{vehiculo.controles.map(control => <li key={control}>{control}</li>)}</ul>
+            </>
           )}
+          {vehiculo.desviacion && <section><h3>Desviación encontrada</h3><p>{vehiculo.desviacion}</p>{vehiculo.descripcionDesviacion && <p>{vehiculo.descripcionDesviacion}</p>}<div className="cuadricula-fotos">{(vehiculo.fotosDesviacion || []).map((archivo, i) => <FotografiaGuardada key={archivo.id} archivo={archivo} vista={`Desviación ${i + 1}`} />)}</div></section>}
           <h3>Fotografías de ingreso</h3>
-          {fotos(vehiculo.fotos)}
+          {fotos(vehiculo.fotos, true)}
         </>
       )}
       {!soloIngreso && vehiculo.salida && (
