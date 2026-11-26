@@ -152,11 +152,17 @@ export function salirVehiculo({ ingreso, identificacion, salida, idNuevo }) {
     salida: tomar(salida, [
       "fecha",
       "agente",
+      "conductor",
+      "dni",
       "kilometraje",
       "destino",
       "boleta",
       "precintos",
+      "observaciones",
       "controles",
+      "incluyeEspejos",
+      "desviacion",
+      "descripcionDesviacion",
     ]),
   };
   if (ingreso)
@@ -165,7 +171,7 @@ export function salirVehiculo({ ingreso, identificacion, salida, idNuevo }) {
   return api.enviar(
     "/api/vehiculos/salidas",
     datos,
-    fotosVehiculo(salida.fotos),
+    [...fotosVehiculo(salida.fotos), ...(salida.fotosEspejos || []).flatMap((foto, i) => adjuntos(`espejo${i + 1}`, [foto])), ...adjuntos("evidencias", salida.fotosDesviacion || [])],
   );
 }
 export async function descargarExcel(tipo, filtros = {}) {

@@ -38,3 +38,12 @@ test('el catálogo de agentes filtra por área, cargo y estado, buscando nombre 
   r = await get('/api/catalogos/buscar/agentes?q=activo');
   assert.deepEqual(r.body.map(x => x.id), [10]);
 });
+
+test('DNI completo devuelve una persona activa única y rechaza datos dudosos', async()=>{
+  assert.equal((await request(app).get('/api/catalogos/conductores/12345678')).status,403);
+  let r=await get('/api/catalogos/conductores/12345678');assert.equal(r.status,200);assert.equal(r.body.conductor.nombre_completo,'MENDOZA, ANA');
+  assert.equal((await get('/api/catalogos/conductores/123')).status,400);
+  assert.equal((await get('/api/catalogos/conductores/99999999')).status,404);
+  await db.query("INSERT INTO public.personal(id,nombre_completo,dni,cargo,estado) VALUES(99,'DUPLICADO','12345678','CONDUCTOR','Activo')");
+  try {r=await get('/api/catalogos/conductores/12345678');assert.equal(r.status,409);} finally {await db.query('DELETE FROM public.personal WHERE id=99')}
+});

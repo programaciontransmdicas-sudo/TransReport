@@ -1119,3 +1119,22 @@ test('ingreso con desviación conserva descripción e imágenes y valida sus dat
   const noPermitido=await enviar('/vehiculos/ingresos',ingreso('DVN002',{desviacion:'No'}),{archivos:[...cinco(),['evidencias',png,'foto.png']]});
   assert.ok(noPermitido.status>=400);
 });
+
+test('salidas con fotos de espejos y desviaciones conservan el ingreso y sus evidencias', async () => {
+  const entrada=ok(await enviar('/vehiculos/ingresos',ingreso('SLD001'),{archivos:cinco()}));
+  const fotos=[...cinco(),['espejo1',png,'espejo1.png'],['espejo2',png,'espejo2.png'],['evidencias',png,'desviacion.png']];
+  const s=salida({incluyeEspejos:true,desviacion:'Sí',descripcionDesviacion:'Espejo rayado'});
+  const r=ok(await enviar('/vehiculos/salidas',{idIngreso:entrada.id,revision:entrada.revision,salida:s},{archivos:fotos}));
+  assert.equal(Object.keys(r.fotos).length,5); assert.equal(Object.keys(r.salida.fotos).length,7);
+  assert.equal(r.salida.fotosDesviacion.length,1);
+  const detalle=(await obtener(`/vehiculos/${r.id}`)).body.registro;
+  assert.equal(detalle.salida.descripcionDesviacion,'Espejo rayado');
+  assert.ok(detalle.salida.fotos['Espejos 1'].id);
+  assert.equal(detalle.salida.fotosDesviacion.length,1);
+  const libre=independiente('SLD002');libre.salida=salida({incluyeEspejos:true,desviacion:'Sí',descripcionDesviacion:'Daño'});
+  const sinFoto=await enviar('/vehiculos/salidas',libre,{archivos:cinco()}); assert.ok(sinFoto.status>=400);
+  const independienteGuardado=ok(await enviar('/vehiculos/salidas',libre,{archivos:fotos}));
+  assert.equal(independienteGuardado.ingresoRegistrado,false);assert.equal(independienteGuardado.salida.fotosDesviacion.length,1);
+  const anterior=ok(await enviar('/vehiculos/salidas',independiente('SLD003'),{archivos:cinco()}));
+  assert.equal(Object.keys(anterior.salida.fotos).length,5);
+});

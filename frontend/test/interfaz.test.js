@@ -248,7 +248,10 @@ test("acceso automático sin token, formularios y recuperación persistente", as
   assert.doesNotMatch(document.body.textContent, /Controles realizados/);
   await pulsar("Volver");
   await pulsar("Registrar salida");
-  assert.equal(document.querySelectorAll('input[type="file"]').length, 10);
+  assert.equal(document.querySelectorAll('input[type="file"]').length, 12);
+  assert.match(document.body.textContent, /Estado de los espejos/);
+  assert.match(document.body.textContent, /¿Se encontró una desviación/);
+  assert.doesNotMatch(document.body.textContent, /Controles realizados a la salida/);
   await pulsar("Volver");
   await pulsar("Inicio");
   await abrirControl("Relevos");

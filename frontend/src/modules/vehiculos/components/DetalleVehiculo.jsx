@@ -129,14 +129,13 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
               : []),
             ["Destino", vehiculo.salida.destino],
             ["Boleta / autorización", vehiculo.salida.boleta],
-            ["Carga, precintos y observaciones", vehiculo.salida.precintos],
-            [
-              "Controles de salida",
-              (vehiculo.salida.controles || []).join(" · "),
-            ],
+            ...(vehiculo.salida.precintos ? [["Carga, precintos y observaciones (histórico)", vehiculo.salida.precintos]] : []),
+            ...(vehiculo.salida.observaciones ? [["Observaciones de salida", vehiculo.salida.observaciones]] : []),
+            ...(vehiculo.salida.controles?.length ? [["Controles de salida", vehiculo.salida.controles.join(" · ")]] : []),
           ])}
+          {vehiculo.salida.desviacion && <section><h3>Desviación encontrada en la salida</h3><p>{vehiculo.salida.desviacion}</p>{vehiculo.salida.descripcionDesviacion && <p>{vehiculo.salida.descripcionDesviacion}</p>}<div className="cuadricula-fotos">{(vehiculo.salida.fotosDesviacion || []).map((archivo, i) => <FotografiaGuardada key={archivo.id} archivo={archivo} vista={`Desviación de salida ${i + 1}`} />)}</div></section>}
           <h3>Fotografías de salida</h3>
-          {fotos(vehiculo.salida.fotos)}
+          {fotos(vehiculo.salida.fotos, true)}
         </>
       )}
     </section>

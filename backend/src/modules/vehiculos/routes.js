@@ -18,7 +18,7 @@ export function crearVehiculosRoutes(deps) {
   router.post(
     "/salidas",
     parametrosOperacion,
-    carga(Object.keys(VISTAS)),
+    carga([...Object.keys(VISTAS), ...Object.keys(VISTAS_ESPEJOS), "evidencias"]),
     controller.registrarSalida,
   );
   router.get("/:id", controller.obtener);

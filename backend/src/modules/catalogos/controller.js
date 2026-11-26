@@ -27,6 +27,20 @@ export function crearCatalogosController({ repositorioCatalogos, logger }) {
         return res.status(503).json({ mensaje: 'No se pudo consultar el catálogo.' });
       }
     },
+    async consultarConductor(req, res) {
+      const dni = req.params.dni;
+      if (!/^\d{8}$/.test(dni)) return res.status(400).json({ mensaje: 'Ingrese un DNI de ocho dígitos.' });
+      try {
+        const filas = await repositorioCatalogos.buscarConductorPorDni(dni);
+        if (!filas.length) return res.status(404).json({ mensaje: 'No se encontró personal activo con este DNI.' });
+        if (filas.length !== 1) return res.status(409).json({ mensaje: 'El DNI está duplicado en el catálogo; solicite su corrección.' });
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({ conductor: filas[0] });
+      } catch (error) {
+        logger.error('Error buscando conductor:', error.code || error.name);
+        return res.status(503).json({ mensaje: 'No se pudo consultar el DNI.' });
+      }
+    },
     async consultarVehiculo(req, res) {
       try {
         const vehiculo = await obtenerVehiculoPorPlaca(

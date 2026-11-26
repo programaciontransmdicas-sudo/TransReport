@@ -29,11 +29,38 @@ test('sin red muestra aviso y permite escribir manualmente',async()=>{fallo=true
 
 test('el formulario real de personal conserva nombre y DNI seleccionados al guardar',async()=>{fallo=false;let guardado=null;await act(async()=>root.render(h(FormularioControl,{campos:personalIngreso,onGuardar:async datos=>{guardado=datos},onVolver:()=>{},ocupado:false})));const nombre=document.getElementById('control-nombre');await escribir(nombre,'PEREZ');const boton=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('PEREZ, ANA'));assert.ok(boton);await act(async()=>boton.click());const form=document.querySelector('form');form.elements.namedItem('operacion').value='OPERACION';form.elements.namedItem('motivo').value='INGRESO';form.elements.namedItem('agente').value='AGENTE';await act(async()=>{form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}))});assert.equal(guardado.nombre,'PEREZ, ANA');assert.equal(guardado.dni,'12345678');});
 
-for (const [nombre, Componente, id] of [['ingreso', IngresoVehiculo, 'conductor'], ['salida independiente', SalidaVehiculo, 'conductor-salida']]) {
- test(`el formulario de ${nombre} vincula conductor y DNI`, async()=>{fallo=false;await act(async()=>root.render(h(Componente,{onGuardar:()=>{},onVolver:()=>{}})));const campo=document.getElementById(id);await escribir(campo,'PEREZ');const boton=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('PEREZ, ANA'));assert.ok(boton);await act(async()=>boton.click());assert.equal(campo.value,'PEREZ, ANA');assert.equal(document.querySelector('[name="dni"]').value,'12345678');});
+for (const [nombre, Componente, idDni, idNombre] of [
+  ['ingreso', IngresoVehiculo, 'dni', 'conductor'],
+  ['salida independiente', SalidaVehiculo, 'dni-salida', 'conductor-salida'],
+]) {
+ test(`en ${nombre} el DNI completa el nombre de solo lectura`, async()=>{
+  api.pedir=async(url)=>{assert.match(url,/\/api\/catalogos\/conductores\/12345678/);return {json:async()=>({conductor:{id:5,nombre_completo:'PEREZ, ANA',dni:'12345678'}})}};
+  await act(async()=>root.render(h(Componente,{onGuardar:()=>{},onVolver:()=>{}})));
+  const dni=document.getElementById(idDni), campo=document.getElementById(idNombre);assert.equal(campo.readOnly,true);assert.equal(campo.value,'');
+  const operacion=document.querySelector('[name=operacion]');assert.ok(operacion.compareDocumentPosition(dni) & 4);assert.ok(dni.compareDocumentPosition(campo) & 4);
+  await escribir(dni,'12345678'); assert.equal(campo.value,'PEREZ, ANA');
+  await escribir(dni,'1234567'); assert.equal(campo.value,'');
+ });
 }
 
+test('la salida vinculada consulta el DNI del ingreso y permite actualizarlo', async()=>{
+ api.pedir=async url=>({json:async()=>({conductor:{dni:url.slice(-8),nombre_completo:'CONDUCTOR CONSULTADO'}})});
+ await act(async()=>root.render(h(SalidaVehiculo,{key:'salida-vinculada',vehiculo:{dni:'12345678',placa:'ABC123',fecha:'2026-10-27T08:00',kilometraje:100},onGuardar:()=>{},onVolver:()=>{}})));
+ await act(async()=>{await espera()}); assert.equal(document.getElementById('conductor-salida').value,'CONDUCTOR CONSULTADO');
+ await escribir(document.getElementById('dni-salida'),'87654321'); assert.equal(document.getElementById('conductor-salida').value,'CONDUCTOR CONSULTADO');
+});
+
+test('si el DNI no existe o la conexión falla, el nombre queda vacío', async()=>{
+ for (const [codigo,texto] of [[404,/No se encontró personal activo/],[409,/DNI está duplicado/],[503,/No se pudo consultar el DNI/]]) {
+  api.pedir=async()=>{throw Object.assign(new Error('error'),{estado:codigo})};
+  await act(async()=>root.render(h(IngresoVehiculo,{key:String(codigo),onGuardar:()=>{},onVolver:()=>{}})));
+  await escribir(document.getElementById('dni'),'12345678');
+  assert.equal(document.getElementById('conductor').value,''); assert.match(document.body.textContent,texto);
+ }
+});
+
 test('un toque en iPhone selecciona el resultado aun si el campo pierde el foco primero',async()=>{
+ api.pedir=async()=>({json:async()=>[{id:5,nombre_completo:'PEREZ, ANA',dni:'12345678',cargo:'CONDUCTORA'}]});
  fallo=false; await act(async()=>root.render(h(Formulario)));
  const nombre=document.getElementById('nombre'), dni=document.getElementById('dni');
  await escribir(nombre,'PEREZ');
@@ -56,7 +83,7 @@ test('seleccionar placa permanece disponible si el foco se pierde antes del clic
 
 test('ingreso de vehículo busca y exige seleccionar un agente de seguridad', async () => {
   let consulta = '';
-  api.pedir = async (url) => { consulta = url; return { json: async () => [{ id: 10, nombre_completo: 'AGENTE, ANA', dni: '10000001', cargo: 'AGENTE DE SEGURIDAD PATRIMONIAL' }] }; };
+  api.pedir = async (url) => { if (url.includes('/conductores/')) return {json:async()=>({conductor:{id:5,nombre_completo:'PEREZ, ANA',dni:'12345678'}})}; consulta = url; return { json: async () => [{ id: 10, nombre_completo: 'AGENTE, ANA', dni: '10000001', cargo: 'AGENTE DE SEGURIDAD PATRIMONIAL' }] }; };
   await act(async () => root.render(h(IngresoVehiculo, { onGuardar: () => {}, onVolver: () => {} })));
   const form = document.querySelector('form');
   for (const [id, texto] of [['origen', 'Ejemplo: base'], ['repuesto', 'Presente'], ['carga', 'Sin carga']]) {
@@ -65,7 +92,8 @@ test('ingreso de vehículo busca y exige seleccionar un agente de seguridad', as
     const opcion = [...selector.parentElement.querySelectorAll('[role=option]')].find(x => x.textContent === texto);
     await act(async () => opcion.click());
   }
-  const valores = { base: 'Peruarbo', fecha: '2026-11-18T10:00', placa: 'ABC123', conductor: 'CONDUCTOR', dni: '12345678', operacion: 'CLIENTE', kilometraje: '12345678' };
+  await escribir(document.getElementById('dni'), '12345678');
+  const valores = { base: 'Peruarbo', fecha: '2026-11-18T10:00', placa: 'ABC123', operacion: 'CLIENTE', kilometraje: '12345678' };
   const completar = () => { for (const [nombre, valor] of Object.entries(valores)) form.elements.namedItem(nombre).value = valor; };
   completar();
   const km = form.elements.namedItem('kilometraje');
@@ -100,3 +128,48 @@ test('desviación muestra descripción y fotos solo al elegir Sí', async () => 
   await act(async () => no.click());
   assert.equal(document.getElementById('descripcionDesviacion'), null);
 });
+
+test('la salida busca al agente de Seguridad Patrimonial por nombre o DNI', async () => {
+ let consulta='';
+ api.pedir=async url => {consulta=url;return {json:async()=>[{id:10,nombre_completo:'AGENTE, ANA',dni:'10000001',cargo:'AGENTE DE SEGURIDAD PATRIMONIAL'}]};};
+ await act(async()=>root.render(h(SalidaVehiculo,{onGuardar:()=>{},onVolver:()=>{}})));
+ const agente=document.getElementById('agente-salida');await escribir(agente,'10000001');
+ assert.match(consulta,/\/api\/catalogos\/buscar\/agentes\?/);
+ const opcion=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('AGENTE, ANA'));
+ assert.ok(opcion);await act(async()=>opcion.click());assert.equal(agente.value,'AGENTE, ANA');
+});
+
+test('una respuesta tardía de otro DNI no cambia el conductor actual', async () => {
+ let resolverAnterior;
+ api.pedir=async url => {
+  if (url.endsWith('11111111')) return new Promise(resolve => {resolverAnterior=resolve});
+  return {json:async()=>({conductor:{dni:'22222222',nombre_completo:'CONDUCTOR DOS'}})};
+ };
+ await act(async()=>root.render(h(IngresoVehiculo,{key:'consulta-rapida',onGuardar:()=>{},onVolver:()=>{}})));
+ const dni=document.getElementById('dni');
+ await escribir(dni,'11111111');assert.ok(resolverAnterior);
+ await escribir(dni,'22222222');
+ assert.equal(document.getElementById('conductor').value,'CONDUCTOR DOS');
+ await act(async()=>resolverAnterior({json:async()=>({conductor:{dni:'11111111',nombre_completo:'CONDUCTOR UNO'}})}));
+ assert.equal(document.getElementById('conductor').value,'CONDUCTOR DOS');
+});
+
+for (const [nombre, Componente, idDni, idNombre] of [
+  ['ingreso', IngresoVehiculo, 'dni', 'conductor'],
+  ['salida', SalidaVehiculo, 'dni-salida', 'conductor-salida'],
+]) {
+ test(`${nombre}: filtra por parte del DNI y completa al tocar una coincidencia`, async () => {
+  api.pedir = async url => url.includes('/buscar/personal?')
+    ? {json:async()=>[{id:1,nombre_completo:'PEREZ, ANA',dni:'12345678',cargo:'CONDUCTORA'},{id:2,nombre_completo:'OTRO, JUAN',dni:'99999999'}]}
+    : {json:async()=>({conductor:{id:1,nombre_completo:'PEREZ, ANA',dni:'12345678'}})};
+  await act(async()=>root.render(h(Componente,{key:`parcial-${nombre}`,onGuardar:()=>{},onVolver:()=>{}})));
+  const dni=document.getElementById(idDni), nombreInput=document.getElementById(idNombre);
+  await escribir(dni,'1234');
+  const opciones=[...document.querySelectorAll('.catalogo-resultados button')];
+  assert.equal(opciones.length,1);assert.match(opciones[0].textContent,/PEREZ, ANA/);
+  await act(async()=>{dni.dispatchEvent(new dom.window.FocusEvent('focusout',{bubbles:true,relatedTarget:null}));await new Promise(r=>setTimeout(r,100));opciones[0].click();});
+  assert.equal(dni.value,'12345678');
+  await act(async()=>{await espera()});
+  assert.equal(nombreInput.value,'PEREZ, ANA');assert.equal(nombreInput.readOnly,true);
+ });
+}

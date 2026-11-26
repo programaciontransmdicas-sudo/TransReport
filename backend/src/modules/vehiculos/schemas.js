@@ -66,13 +66,20 @@ export const vehiculoSalida = z
       .object({
         fecha,
         agente: texto,
+        conductor: texto.optional(),
+        dni: dni.optional(),
         kilometraje,
         destino: texto,
         boleta: opcional,
         precintos: opcional,
+        observaciones: opcional,
         controles,
+        incluyeEspejos: z.literal(true).optional(),
+        desviacion: z.enum(["Sí", "No"]).optional(),
+        descripcionDesviacion: opcional,
       })
-      .strict(),
+      .strict()
+      .refine(v => Boolean(v.conductor) === Boolean(v.dni), { message: "Indique tanto el DNI como el nombre del conductor." }),
   })
   .strict()
   .superRefine((v, c) => {

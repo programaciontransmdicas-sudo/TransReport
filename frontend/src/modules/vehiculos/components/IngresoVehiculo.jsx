@@ -1,3 +1,5 @@
+import BuscadorDniConductor from "./BuscadorDniConductor.jsx";
+import { useConductorDni } from "./useConductorDni.js";
 import "./ingreso-fotos.css";
 import { SeleccionarAdjuntos } from "../../../components/comunes/ElementosControl.jsx";
 import { useCatalogos } from "../../configuracion/catalogo.js";
@@ -6,7 +8,7 @@ import Selector from "../../../components/comunes/Selector.jsx";
 import { nuevoId } from "../../../utils/identificador.js";
 import { useRef, useState } from "react";
 import FotosVehiculo, { VISTAS } from "./FotosVehiculo.jsx";
-import { BuscadorCatalogo, useVinculoPersona } from "../../../components/catalogos/BuscadorCatalogo.jsx";
+import { BuscadorCatalogo } from "../../../components/catalogos/BuscadorCatalogo.jsx";
 
 import { leerConfiguracion } from "../../../services/api/configuracion.js";
 const campos = [
@@ -36,18 +38,24 @@ const campos = [
     nombre: "carreta",
     etiqueta: "Placa de carreta",
   },
-  {
-    nombre: "conductor",
-    etiqueta: "Apellidos y nombres del conductor",
+   {
+    nombre: "operacion",
+    etiqueta: "Cliente / Operación",
     obligatorio: true,
   },
-  {
+   {
     nombre: "dni",
     etiqueta: "DNI del conductor",
     obligatorio: true,
     patron: "[0-9]{8}",
     longitud: 8,
   },
+  {
+    nombre: "conductor",
+    etiqueta: "Apellidos y nombres del conductor",
+    obligatorio: true,
+  },
+ 
   {
     nombre: "kilometraje",
     etiqueta: "Kilometraje de entrada",
@@ -66,11 +74,7 @@ const campos = [
     etiqueta: "Destino",
     opciones: ["Ejemplo: base", "Ejemplo: taller", "Ejemplo: cliente"],
   },
-  {
-    nombre: "operacion",
-    etiqueta: "Cliente / Operación",
-    obligatorio: true,
-  },
+ 
   {
     nombre: "repuesto",
     etiqueta: "Neumático de repuesto",
@@ -98,7 +102,7 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
   const id = useRef(nuevoId());
   const formulario = useRef(null);
   const agenteSeleccionado = useRef(null);
-  const vinculoConductor = useVinculoPersona(formulario, 'conductor', 'dni');
+  const conductor = useConductorDni();
   const vinculoOperacion = useOperacionVehiculo(formulario);
   const [fotos, setFotos] = useState({});
   const [fotosEspejos, setFotosEspejos] = useState([]);
@@ -124,12 +128,16 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
     for (const campo of campos) {
       datos[campo.nombre] = String(formulario.get(campo.nombre) || "").trim();
 
-      if (campo.obligatorio && !datos[campo.nombre]) {
+      if (campo.obligatorio && !datos[campo.nombre] && !['conductor', 'dni'].includes(campo.nombre)) {
         setError(`Complete: ${campo.etiqueta}.`);
         return;
       }
     }
 
+    if (!conductor.verificado || datos.dni !== conductor.dni || datos.conductor !== conductor.nombre) {
+      setError("Ingrese un DNI de conductor válido y espere a que aparezca su nombre.");
+      return;
+    }
     if (!agenteSeleccionado.current || datos.agente !== agenteSeleccionado.current.nombre_completo) {
       setError("Seleccione un agente de Seguridad Patrimonial de la lista.");
       return;
@@ -266,7 +274,11 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
                       ) : campo.nombre === 'operacion' ? (
                         <BuscadorCatalogo tipo="operaciones" id={campo.nombre} name={campo.nombre} required
                           onSeleccionar={vinculoOperacion.elegirOperacion} onEditar={vinculoOperacion.editarOperacion} />
-                      ) : ['placa', 'carreta', 'conductor', 'dni'].includes(campo.nombre) ? (
+                      ) : campo.nombre === 'dni' ? (
+                        <BuscadorDniConductor conductor={conductor} id="dni" />
+                      ) : campo.nombre === 'conductor' ? (
+                        <input id="conductor" name="conductor" value={conductor.nombre} readOnly aria-readonly="true" placeholder="Se completa con el DNI" />
+                      ) : ['placa', 'carreta'].includes(campo.nombre) ? (
                         <BuscadorCatalogo
                           tipo={esPlaca ? 'vehiculos' : 'personal'}
                           id={campo.nombre}
@@ -275,8 +287,8 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
                           pattern={esPlaca ? "[A-Za-z0-9]{3}-?[A-Za-z0-9]{3}" : campo.patron}
                           maxLength={esPlaca ? 7 : campo.longitud || 255}
                           inputMode={campo.nombre === 'dni' ? 'numeric' : undefined}
-                          onSeleccionar={campo.nombre === 'placa' ? vinculoOperacion.elegirPlaca : !esPlaca ? vinculoConductor.elegir : undefined}
-                          onEditar={campo.nombre === 'placa' ? vinculoOperacion.editarPlaca : !esPlaca ? valor => vinculoConductor.editar(campo.nombre, valor) : undefined}
+                          onSeleccionar={campo.nombre === 'placa' ? vinculoOperacion.elegirPlaca : undefined}
+                          onEditar={campo.nombre === 'placa' ? vinculoOperacion.editarPlaca : undefined}
                         />
                       ) : (
                         <input

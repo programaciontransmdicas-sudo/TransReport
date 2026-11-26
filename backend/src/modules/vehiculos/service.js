@@ -41,9 +41,9 @@ export function crearVehiculosService({ almacen }) {
     return { vehiculoPlaca: filas[0]?.placa || null };
   }
   async function movimiento(c, datos, tipo, archivos, intentadas) {
-    const vistasOperacion = tipo === "INGRESO" && datos.incluyeEspejos
-      ? { ...VISTAS, ...VISTAS_ESPEJOS } : VISTAS;
-    exigirCamposArchivos(archivos, [...Object.keys(vistasOperacion), ...(tipo === "INGRESO" ? ["evidencias"] : [])]);
+    const incluyeEspejos = tipo === "INGRESO" ? datos.incluyeEspejos : datos.salida.incluyeEspejos;
+    const vistasOperacion = incluyeEspejos ? { ...VISTAS, ...VISTAS_ESPEJOS } : VISTAS;
+    exigirCamposArchivos(archivos, [...Object.keys(vistasOperacion), "evidencias"]);
     for (const campo of Object.keys(vistasOperacion))
       seleccionarArchivos(archivos, campo, { min: 1, max: 1 });
     const evento = tipo === "INGRESO" ? datos : datos.salida;
@@ -123,9 +123,13 @@ export function crearVehiculosService({ almacen }) {
       return { ...row, datos };
     },
     async salida(c, d, files, dispositivo, intentadas, clave) {
-      exigirCamposArchivos(files, Object.keys(VISTAS));
-      for (const campo of Object.keys(VISTAS))
+      const vistasSalida = d.salida.incluyeEspejos ? { ...VISTAS, ...VISTAS_ESPEJOS } : VISTAS;
+      exigirCamposArchivos(files, [...Object.keys(vistasSalida), "evidencias"]);
+      for (const campo of Object.keys(vistasSalida))
         seleccionarArchivos(files, campo, { min: 1, max: 1 });
+      const evidencias = seleccionarArchivos(files, "evidencias", { max: 10 });
+      exigir(d.salida.desviacion === "Sí" || (!d.salida.descripcionDesviacion && !evidencias.length), "Las evidencias requieren indicar que existe una desviación.");
+      exigir(d.salida.desviacion !== "Sí" || d.salida.descripcionDesviacion, "Describa la desviación encontrada.");
       let row, placa;
       if (d.idIngreso) {
         row = await obtenerVehiculo(c, d.idIngreso, dispositivo.base);
@@ -181,8 +185,9 @@ export function crearVehiculosService({ almacen }) {
             origenRegistro: "DISPOSITIVO_COMPARTIDO",
           };
       datos.estado = "Salida registrada";
+      const { incluyeEspejos, ...salida } = d.salida;
       datos.salida = {
-        ...d.salida,
+        ...salida,
         ...(!d.idIngreso
           ? { conductor: d.identificacion.conductor, dni: d.identificacion.dni }
           : {}),
@@ -193,11 +198,15 @@ export function crearVehiculosService({ almacen }) {
       if (independiente) row = await guardarVehiculo(c, datos, { nuevo: true });
       datos.salida.fotos = await movimiento(
         c,
-        datos,
+        { ...datos, salida: { ...datos.salida, incluyeEspejos } },
         "SALIDA",
         files,
         intentadas,
       );
+      if (d.salida.desviacion === "Sí") {
+        const guardadas = await guardarArchivos({ cliente: c, almacen, tipo: "vehiculos", registroId: datos.id, base: datos.base, fotos: evidencias, intentadas });
+        datos.salida.fotosDesviacion = guardadas.map(({ referencia }) => referencia);
+      }
       if (independiente) {
         await actualizarDatosVehiculo(c, datos.id, datos);
         return { ...row, datos };

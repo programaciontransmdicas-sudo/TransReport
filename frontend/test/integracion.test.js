@@ -196,12 +196,26 @@ test("los controles de la app y las operaciones reservadas para ERP guardan en S
         salida: {
           fecha: "2026-10-27T10:00",
           agente: "CD",
+          conductor: "OTRO CONDUCTOR",
+          dni: "11223344",
           kilometraje: 110,
           destino: "Ciudad",
+          incluyeEspejos: true,
+          desviacion: "Sí",
+          descripcionDesviacion: "Daño en espejo",
+          observaciones: "Salida verificada",
+          fotosEspejos: [foto(), foto()],
+          fotosDesviacion: [foto()],
           fotos: fotos(),
         },
       });
       assert.equal(vehiculo.estado, "Salida registrada");
+      assert.equal(Object.keys(vehiculo.salida.fotos).length, 7);
+      assert.equal(vehiculo.salida.descripcionDesviacion, "Daño en espejo");
+      assert.equal(vehiculo.salida.observaciones, "Salida verificada");
+      assert.equal(vehiculo.salida.conductor, "OTRO CONDUCTOR");
+      assert.equal(vehiculo.salida.dni, "11223344");
+      assert.equal(vehiculo.salida.fotosDesviacion.length, 1);
       const libre = await salirVehiculo({
         idNuevo: randomUUID(),
         identificacion: {

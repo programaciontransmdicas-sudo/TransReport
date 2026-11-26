@@ -1,5 +1,9 @@
 export function crearCatalogosRepository(pool) {
   return {
+    async buscarConductorPorDni(dni) {
+      return (await pool.query(`SELECT id, nombre_completo, dni, cargo FROM public.personal
+        WHERE dni::text = $1 AND lower(btrim(estado)) = 'activo' ORDER BY id LIMIT 2`, [dni])).rows;
+    },
     async buscarPersonas(texto) {
       return (await pool.query(`SELECT p.id, p.nombre_completo, p.dni, p.cargo
         FROM public.personal p
