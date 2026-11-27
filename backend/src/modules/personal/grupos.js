@@ -1,3 +1,4 @@
+import { obtenerPersonalActivoUnico, exigirPersonalPermitido } from "../catalogos/validarPersonal.js";
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { fecha, uuid, instante } from '../../utils/validaciones.js';
@@ -35,10 +36,10 @@ export function crearGruposPersonal() {
       for (const p of personas) await bloquear(c, `personal:${p.dni}`);
       const registradoEn = new Date().toISOString();
       for (const p of personas) {
-        const personal=(await c.query("SELECT id,nombre_completo,dni FROM public.personal WHERE dni::text=$1 AND lower(btrim(estado))='activo'",[p.dni])).rows;
-        exigir(personal.length===1, `El DNI ${p.dni} no corresponde a una persona activa única.`, 409);
+        const persona = await obtenerPersonalActivoUnico(c, p.dni);
+        exigirPersonalPermitido(persona);
         exigir(!(await buscarIngresoAbierto(c,p.dni)).length, `La persona con DNI ${p.dni} ya tiene un ingreso abierto.`, 409);
-        const datos={id:p.id,base:dispositivo.base,fecha:p.fecha,nombre:personal[0].nombre_completo,dni:p.dni,personalId:personal[0].id,motivo:acceso.motivo,agente:agente.nombre_completo,accesoId:acceso.id,...(acceso.programado ? {fechaProgramada:new Date(acceso.fecha_programada).toISOString()} : {}),registradoEn,estado:'En instalaciones'};
+        const datos={id:p.id,base:dispositivo.base,fecha:p.fecha,nombre:persona.nombre_completo,dni:p.dni,personalId:persona.id,motivo:acceso.motivo,agente:agente.nombre_completo,accesoId:acceso.id,...(acceso.programado ? {fechaProgramada:new Date(acceso.fecha_programada).toISOString()} : {}),registradoEn,estado:'En instalaciones'};
         await guardarPersonal(c,datos,{nuevo:true});
       }
       return respuesta(randomUUID(), dispositivo.base, {cantidad:personas.length,accesoId:acceso.id,registradoEn});

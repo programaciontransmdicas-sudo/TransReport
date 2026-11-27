@@ -11,6 +11,15 @@ import {
   EVENTO_ACCESO,
 } from "../../services/api/cliente.js";
 import "../../styles/conexion.css";
+function ArchivoPendiente({ archivo }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const nueva = URL.createObjectURL(archivo.blob);
+    setUrl(nueva);
+    return () => URL.revokeObjectURL(nueva);
+  }, [archivo.blob]);
+  return url ? <li><a href={url} download={archivo.nombre}>{archivo.nombre}</a></li> : null;
+}
 export default function ConexionTablet({ children }) {
   const [acceso, setAcceso] = useState(null),
     [error, setError] = useState(""),
@@ -113,6 +122,13 @@ export default function ConexionTablet({ children }) {
       setOcupado(false);
     }
   }
+  async function descartar() {
+    if (!window.confirm("¿Descartar el envío rechazado? Se eliminarán sus datos y fotografías guardados en este dispositivo.")) return;
+    setOcupado(true);
+    try { await api.descartarRechazado(); setError(""); setMensaje("Envío rechazado descartado."); }
+    catch (e) { setError(e.message); }
+    finally { setOcupado(false); }
+  }
   if (!acceso?.autorizado)
     return (
       <div className="aplicacion app-movil">
@@ -195,11 +211,16 @@ export default function ConexionTablet({ children }) {
     <ConexionContext.Provider value={{ dispositivo: acceso.dispositivo }}>
       {pendiente && !enviando && (
         <section className="aviso-envio" aria-label="Envío pendiente">
-          <strong>Hay un envío pendiente de confirmación.</strong>
+          <strong>{pendiente.rechazo ? "El servidor rechazó un envío." : "Hay un envío pendiente de confirmación."}</strong>
           <p>
-            Recupérelo antes de registrar otra operación. Se conservan sus datos
-            y adjuntos.
+            {pendiente.rechazo ? `Motivo: ${pendiente.rechazo}. Si conserva el formulario abierto, corrija los datos y vuelva a guardarlo. Los datos y archivos siguen en este equipo.` : "Recupérelo antes de registrar otra operación. Se conservan sus datos y adjuntos."}
           </p>
+          {pendiente.rechazo && <details><summary>Ver datos y descargar archivos conservados</summary>
+            <p>Si cerró el formulario, utilice estos datos y archivos para volver a registrarlo.</p>
+            <dl>{Object.entries(pendiente.datos || {}).map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{typeof valor === "object" ? JSON.stringify(valor) : String(valor ?? "")}</dd></div>)}</dl>
+            <ul>{(pendiente.archivos || []).map((archivo, i) => <ArchivoPendiente key={i} archivo={archivo} />)}</ul>
+          </details>}
+          {pendiente.rechazo ? <button type="button" className="boton-secundario" disabled={ocupado || api.ocupado()} onClick={descartar}>Descartar envío rechazado</button> :
           <button
             type="button"
             className="boton-principal"
@@ -208,6 +229,7 @@ export default function ConexionTablet({ children }) {
           >
             {ocupado ? "Recuperando…" : "Recuperar envío"}
           </button>
+          }
         </section>
       )}
       {error && (

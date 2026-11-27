@@ -26,6 +26,7 @@ export function crearCliente({
   reintentos = 2,
   aleatorio = Math.random,
   esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  confirmarReemplazo = () => globalThis.confirm?.("¿Reemplazar el envío rechazado con los datos y archivos de este formulario?"),
 } = {}) {
   let enviando = false;
   function config() {
@@ -112,6 +113,10 @@ export function crearCliente({
       notificarCambio(EVENTO_DATOS);
       return resultado.registro;
     } catch (e) {
+      if (e.estado === 409) {
+        await cola.rechazar(envio.clave, e.message);
+        throw e;
+      }
       // Los errores de red, autenticación y proveedor conservan los mismos bytes y UUID.
       if (
         e.estado >= 400 &&
@@ -161,7 +166,13 @@ export function crearCliente({
           dispositivo: c.dispositivo.id,
           fecha: new Date().toISOString(),
         };
-        await cola.reservar(envio);
+        const anterior = await cola.leer();
+        if (anterior?.rechazo && anterior.ruta === envio.ruta && anterior.servidor === envio.servidor && anterior.dispositivo === envio.dispositivo) {
+          if (!confirmarReemplazo()) throw new ErrorApi("Se conservó el envío rechazado. Corrija el formulario o descártelo desde el aviso.", 409);
+          await cola.reemplazarRechazado(anterior.clave, envio);
+        } else {
+          await cola.reservar(envio);
+        }
         notificarCambio(EVENTO_ENVIO);
         return await ejecutarConReintento(envio);
       } finally {
@@ -175,6 +186,7 @@ export function crearCliente({
       enviando = true;
       try {
         const envio = await cola.leer();
+        if (envio?.rechazo) throw new ErrorApi("Este envío fue rechazado. Corrija el formulario original o descarte el envío desde el aviso.", 409);
         return envio ? await ejecutarConReintento(envio) : null;
       } finally {
         enviando = false;
@@ -200,6 +212,13 @@ export function crearCliente({
       return respuesta.json();
     },
     pendiente: () => cola.leer(),
+    async descartarRechazado() {
+      if (enviando) throw new ErrorApi("Espere a que termine el envío.");
+      const envio = await cola.leer();
+      if (!envio?.rechazo) throw new ErrorApi("No hay un envío rechazado para descartar.");
+      await cola.descartarRechazado(envio.clave);
+      notificarCambio(EVENTO_ENVIO);
+    },
     ocupado: () => enviando,
   };
 }

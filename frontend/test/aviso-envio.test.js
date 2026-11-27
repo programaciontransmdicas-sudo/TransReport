@@ -24,3 +24,16 @@ test('no muestra recuperación durante el envío; sí después de un fallo y lo 
  enviando=false; await actualizar();assert.equal(aparece(),true);
  pendiente=null; await actualizar();assert.equal(aparece(),false);
 });
+test('un envío rechazado muestra sus datos y permite recuperar sus archivos',async()=>{
+ const crear=URL.createObjectURL, revocar=URL.revokeObjectURL;
+ URL.createObjectURL=()=> 'blob:prueba'; URL.revokeObjectURL=()=>{};
+ try {
+  pendiente={clave:'rechazado',rechazo:'DNI incorrecto',datos:{dni:'12345678'},archivos:[{nombre:'foto.png',blob:new Blob(['foto'])}]};
+  await actualizar();
+  assert.match(document.body.textContent,/DNI incorrecto/);
+  assert.match(document.body.textContent,/12345678/);
+  assert.equal(document.querySelector('a[download="foto.png"]').getAttribute('href'),'blob:prueba');
+  assert.equal(aparece(),false);
+  pendiente=null; await actualizar();
+ } finally {URL.createObjectURL=crear;URL.revokeObjectURL=revocar;}
+});

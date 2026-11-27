@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import { crearCliente } from '../src/services/api/cliente.js';
 function memoria() {
  let actual=null;
- return {leer:async()=>actual,reservar:async envio=>{if(actual)throw new Error('Ya hay pendiente');actual=structuredClone(envio);},quitar:async clave=>{if(actual?.clave===clave)actual=null;}};
+ return {leer:async()=>actual,reservar:async envio=>{if(actual)throw new Error('Ya hay pendiente');actual=structuredClone(envio);},quitar:async clave=>{if(actual?.clave===clave)actual=null;},rechazar:async(clave,mensaje)=>{if(actual?.clave===clave)actual.rechazo=mensaje;},reemplazarRechazado:async(clave,envio)=>{if(actual?.clave!==clave||!actual.rechazo)throw new Error('Cambió');actual=structuredClone(envio);},descartarRechazado:async clave=>{if(actual?.clave!==clave||!actual.rechazo)throw new Error('Cambió');actual=null;}};
 }
+test('un 409 conserva archivos y permite corregir con confirmación y clave nueva', async()=>{
+ const cola=memoria(), llamadas=[];
+ const c=crearCliente({configuracion:()=>({servidor:'http://localhost',dispositivo:{id:'equipo'}}),cola,notificarCambio(){},confirmarReemplazo:()=>true,transporte:async(_url,opts)=>{
+  llamadas.push(opts);return llamadas.length===1?new Response(JSON.stringify({mensaje:'DNI inválido'}),{status:409}):new Response(JSON.stringify({registro:{id:'ok'}}),{status:200});
+ }});
+ const archivos=[{campo:'evidencias',nombre:'foto.png',blob:new Blob(['imagen'],{type:'image/png'})}];
+ await assert.rejects(c.enviar('/api/vehiculos/ingresos',{dni:'12345678'},archivos),e=>e.estado===409);
+ const previo=await cola.leer();assert.equal(previo.rechazo,'DNI inválido');assert.equal(await previo.archivos[0].blob.text(),'imagen');
+ await assert.rejects(c.recuperar(),/fue rechazado/);
+ assert.equal((await c.enviar('/api/vehiculos/ingresos',{dni:'87654321'},archivos)).id,'ok');
+ assert.notEqual(llamadas[0].headers['Idempotency-Key'],llamadas[1].headers['Idempotency-Key']);assert.equal(await llamadas[1].body.get('evidencias').text(),'imagen');assert.equal(await cola.leer(),null);
+});
 for(const estado of [502,503,504])test(`HTTP ${estado} conserva datos, fotos y clave; Recuperar confirma sin crear otro envío`,async()=>{
  const cola=memoria(),peticiones=[];
  const config={servidor:'http://localhost:5173',dispositivo:{id:'equipo'}};

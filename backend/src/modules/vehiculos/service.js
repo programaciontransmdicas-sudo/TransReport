@@ -1,3 +1,4 @@
+import { obtenerPersonalActivoUnico } from "../catalogos/validarPersonal.js";
 import {
   buscarVehiculosMaestro,
   buscarOperacionActiva,
@@ -100,9 +101,11 @@ export function crearVehiculosService({ almacen }) {
         "Esta unidad ya tiene un ingreso abierto.",
         409,
       );
+      const conductor = await obtenerPersonalActivoUnico(c, d.dni);
       const { incluyeEspejos, ...informacion } = d;
       const datos = {
         ...informacion,
+        conductor: conductor.nombre_completo.trim(),
         ...(await maestros(c, d)),
         id: d.id || randomUUID(),
         base,
@@ -169,11 +172,14 @@ export function crearVehiculosService({ almacen }) {
           "El kilometraje de salida no puede ser menor al ingreso.",
         );
       }
+      const dniSalida = !d.idIngreso ? d.identificacion.dni : (d.salida.dni || row.datos.dni);
+      const conductorSalida = await obtenerPersonalActivoUnico(c, dniSalida);
       const independiente = !row;
       const datos = row
         ? { ...row.datos }
         : {
             ...d.identificacion,
+            conductor: conductorSalida.nombre_completo.trim(),
             ...(await maestros(c, d.identificacion)),
             id: d.idNuevo,
             base: dispositivo.base,
@@ -188,9 +194,8 @@ export function crearVehiculosService({ almacen }) {
       const { incluyeEspejos, ...salida } = d.salida;
       datos.salida = {
         ...salida,
-        ...(!d.idIngreso
-          ? { conductor: d.identificacion.conductor, dni: d.identificacion.dni }
-          : {}),
+        conductor: conductorSalida.nombre_completo.trim(),
+        dni: dniSalida,
         idMovimiento: d.idNuevo || clave,
         origenRegistro: "DISPOSITIVO_COMPARTIDO",
         fotos: {},

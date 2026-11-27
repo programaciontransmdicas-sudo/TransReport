@@ -1,6 +1,7 @@
 import { bloquear } from "../../services/operacionesService.js";
 import { exigir, fechaPosterior, revisionValida } from "../../utils/reglas.js";
 import { prepararRegistro } from "../registros/prepararRegistro.js";
+import { obtenerPersonalActivoUnico, exigirPersonalPermitido } from "../catalogos/validarPersonal.js";
 import {
   exigirCamposArchivos,
   seleccionarArchivos,
@@ -10,7 +11,6 @@ import {
   obtenerPersonal,
   guardarPersonal,
   buscarIngresoAbierto,
-  buscarPersonalMaestro,
 } from "./repository.js";
 export function crearPersonalService({ almacen }) {
   return {
@@ -24,10 +24,12 @@ export function crearPersonalService({ almacen }) {
         "Esta persona ya tiene un ingreso abierto.",
         409,
       );
+      const personal = await obtenerPersonalActivoUnico(c, d.dni);
+      exigirPersonalPermitido(personal);
+      datos.nombre = personal.nombre_completo.trim();
+      datos.personalId = personal.id;
       datos.estado = "En instalaciones";
       datos.documentoIngreso = structuredClone(datos);
-      const personal = await buscarPersonalMaestro(c, d.dni);
-      if (personal) datos.personalId = personal.id;
 
       return guardarPersonal(c, datos, { nuevo: true });
     },

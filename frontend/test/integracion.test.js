@@ -59,6 +59,11 @@ before(async () => {
     return liberar;
   }
   const query = async (sql, p) => {
+    // Maestro simulado: no se modifica public.personal ni se usa una base externa.
+    if (sql.includes("SELECT id, nombre_completo, dni, area FROM public.personal")) {
+      const nombres = { "12345678": "PERSONA", "87654321": "CONDUCTOR", "11223344": "OTRO CONDUCTOR" };
+      return { rows: nombres[p[0]] ? [{ id: 1, dni: p[0], nombre_completo: nombres[p[0]], area: "OPERACIONES" }] : [], rowCount: nombres[p[0]] ? 1 : 0 };
+    }
     const r =
       !p && sql.includes(";")
         ? (await db.exec(sql)).at(-1)
@@ -127,6 +132,7 @@ after(async () => {
   if (db) await db.close();
 });
 test("los controles de la app y las operaciones reservadas para ERP guardan en SQL por HTTP", async (t) => {
+  t.afterEach(async () => { const pendiente = await cola.leer(); if (pendiente) await cola.quitar(pendiente.clave); });
   const comun = {
     base: "Peruarbo",
     fecha: "2026-10-27T08:00",

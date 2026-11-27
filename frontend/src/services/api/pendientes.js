@@ -64,4 +64,17 @@ export const pendientes = {
     transaccion("readwrite", (s, actual) => {
       if (actual?.clave === clave) s.delete("pendiente");
     }),
+  rechazar: (clave, mensaje) => transaccion("readwrite", (s, actual) => {
+    if (actual?.clave === clave) s.put({ ...actual, rechazo: mensaje }, "pendiente");
+  }),
+  reemplazarRechazado: (clave, envio) => transaccion("readwrite", (s, actual) => {
+    if (!actual || actual.clave !== clave || !actual.rechazo || actual.ruta !== envio.ruta || actual.servidor !== envio.servidor || actual.dispositivo !== envio.dispositivo)
+      throw new Error("El envío pendiente cambió. Revise el aviso antes de continuar.");
+    s.put(envio, "pendiente");
+  }),
+  descartarRechazado: (clave) => transaccion("readwrite", (s, actual) => {
+    if (!actual || actual.clave !== clave || !actual.rechazo)
+      throw new Error("El envío pendiente cambió. Actualice el aviso.");
+    s.delete("pendiente");
+  }),
 };

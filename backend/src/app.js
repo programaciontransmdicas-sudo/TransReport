@@ -108,7 +108,7 @@ const auth = autenticarDispositivo(pool, {
       rateLimit({
         windowMs: 60000,
         keyGenerator: (req) => ipKeyGenerator(req.ip),
-        limit: 180,
+        limit: 1200,
         standardHeaders: "draft-8",
         legacyHeaders: false,
         message: { mensaje: "Demasiadas solicitudes. Espere un minuto." },
@@ -120,7 +120,17 @@ const auth = autenticarDispositivo(pool, {
   app.use("/api/acceso", crearAccesoRoutes(deps));
 
   // Desde aquí, todas las operaciones requieren un equipo habilitado.
-  app.use("/api", auth, express.json({ limit: "128kb" }));
+  // La protección general por IP cubre también solicitudes sin autenticar.
+  // Tras autenticar, cada dispositivo comparte su propia cuota aunque otros usen la misma red.
+  const limiteDispositivo = rateLimit({
+    windowMs: 60000,
+    limit: 180,
+    keyGenerator: (req) => String(req.dispositivo.id),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { mensaje: "Demasiadas solicitudes de este equipo. Espere un minuto." },
+  });
+  app.use("/api", auth, ...(limitar ? [limiteDispositivo] : []), express.json({ limit: "128kb" }));
   app.use("/api/dispositivo", crearDispositivosRoutes(deps));
   app.use(
     "/api/catalogos",
