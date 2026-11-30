@@ -114,7 +114,7 @@ export default function InicioApp({
       <div className="bienvenida-app">
         <div className="bienvenida-texto">
           <p className="fecha-app">{fecha}</p>
-          <h2>Buen día, vigilante.</h2>
+          <h2>Buen día</h2>
           <p className="subtitulo-app">
             Todo listo para cuidar lo que nos mueve.
           </p>
