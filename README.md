@@ -57,4 +57,5 @@ npm run build
 
 Las verificaciones cubren acceso de dispositivos, rechazo de equipos ajenos, cabeceras falsas, bases separadas, los cinco controles de la app, las operaciones conservadas para el ERP y recuperación de envíos. Usan SQL embebido y un transporte de archivos simulado; no modifican tus servicios reales. La conexión a tu cuenta de Neon y Cloudinary debe comprobarse en tu instalación.
 
+
 La publicación de la app en la red de la empresa y la preparación de la PWA siguen siendo pasos de despliegue. Esta entrega no publica servicios.
