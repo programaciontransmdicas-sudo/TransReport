@@ -201,6 +201,8 @@ export async function escribirExcel(res, registros, tipo) {
       insertar(f, "Ingreso", vista);
     for (const [vista, f] of Object.entries(r.salida?.fotos || {}))
       insertar(f, "Salida", vista);
+    for (const f of r.fotosDesviacion || []) insertar(f, "Desviación de ingreso");
+    for (const f of r.salida?.fotosDesviacion || []) insertar(f, "Desviación de salida");
     for (const campo of ["sctr", "sustento", "evidencias"])
       for (const f of r[campo] || []) insertar(f, campo);
     if (r.firmaIngreso?.archivo)

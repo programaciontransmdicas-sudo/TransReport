@@ -42,13 +42,20 @@ export async function guardarRegistro(c, tipo, datos, { nuevo = false } = {}) {
 }
 
 export async function listarFilas(pool, tipo, params) {
+  // Los vehículos históricos pueden no tener JSON; conservan la fecha en movimientos.
+  const fechaMovimiento = tipo === "vehiculos"
+    ? `COALESCE(transreport.fecha_movimiento(datos->>'fecha'),
+        (SELECT m.fecha FROM transreport.movimientos_vehiculos m
+         WHERE m.control_id=controles_vehiculos.id
+         ORDER BY CASE WHEN m.tipo='INGRESO' THEN 0 ELSE 1 END, m.fecha, m.id LIMIT 1))`
+    : `transreport.fecha_movimiento(datos->>'fecha')`;
   return (
     await pool.query(
       `SELECT * FROM ${tablaPara(tipo)} WHERE base=$1
         AND ($2::text IS NULL OR ${tipo === "vehiculos" ? "estado" : "datos->>'estado'"}=$2)
         AND ($3::text IS NULL OR translate(lower(COALESCE(datos::text,placa_placeholder)), 'áéíóúüñ','aeiouun') LIKE '%' || $3 || '%' OR regexp_replace(lower(COALESCE(datos->>'placa',placa_busqueda)), '[[:space:]-]','','g') LIKE '%' || regexp_replace($3,'[[:space:]-]','','g') || '%')
         AND ($4::timestamptz IS NULL OR (creado_en,id)<($4::timestamptz,$5::uuid))
-        AND ($7::timestamptz IS NULL OR creado_en>=$7) AND ($8::timestamptz IS NULL OR creado_en<$8)
+        AND ($7::timestamptz IS NULL OR ${fechaMovimiento}>=$7) AND ($8::timestamptz IS NULL OR ${fechaMovimiento}<$8)
         ${tipo !== "vehiculos" ? "AND tipo=$9" : ""}
         ${tipo === "personal" ? "AND ($10::boolean IS NULL OR ($10::boolean AND NOT (datos ? 'firmaIngreso') AND NOT (datos ? 'accesoId')) OR (NOT $10::boolean AND datos ? 'firmaIngreso'))" : ""}
         ORDER BY creado_en DESC,id DESC LIMIT $6`

@@ -48,7 +48,7 @@ export function crearCliente({
     try {
       respuesta = await transporte(c.servidor + ruta, {
         ...opciones,
-        credentials: "same-origin",
+        credentials: "include",
         cache: "no-store",
         redirect: "error",
         headers: { ...opciones.headers },

@@ -28,11 +28,11 @@ export function leerCredencial(req, segura){
         ? valores[0]
         :null;
 }
-export function opcionesCookie(segura){
+export function opcionesCookie(segura, entreSitios = false){
     return{
         httpOnly: true,
         secure: segura,
-        sameSite: "lax",
+        sameSite: entreSitios ? "none" : "lax",
         path: "/",
         maxAge: 180*24*60*60*1000,
     };

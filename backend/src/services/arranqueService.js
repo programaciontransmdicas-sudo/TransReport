@@ -10,7 +10,8 @@ const consulta = `
     d.credencial_vence_en,
     d.credencial_version,
     o.clave,
-    e.id
+    e.id,
+    transreport.fecha_movimiento(NULL::text) AS fecha_movimiento
   FROM
     transreport.controles_vehiculos c,
     transreport.registros r,

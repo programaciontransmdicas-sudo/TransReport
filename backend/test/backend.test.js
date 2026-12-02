@@ -73,7 +73,8 @@ before(async () => {
     INSERT INTO public.clientes VALUES(1,'Cliente');INSERT INTO public.cliente_operaciones VALUES(1,1,'Operación',true);
     INSERT INTO public.vehiculos(placa,tipo_vehiculo,cliente_operacion_id) VALUES('B6Z714','Tracto',1);
     INSERT INTO public.personal VALUES(1,'12345678','PERSONAL DEL ERP');
-    ALTER TABLE public.personal ADD COLUMN estado text DEFAULT 'Activo', ADD COLUMN cargo text DEFAULT 'Conductor';`);
+    ALTER TABLE public.personal ADD COLUMN estado text DEFAULT 'Activo', ADD COLUMN cargo text DEFAULT 'Conductor', ADD COLUMN area text DEFAULT 'OPERACIONES';
+    INSERT INTO public.personal(id,dni,nombre_completo) VALUES (2,'87654321','OTRO CONDUCTOR');`);
   const query = async (sql, params) => {
     if (fallarEvento && sql.startsWith("INSERT INTO transreport.eventos"))
       throw new Error("Fallo SQL simulado");
@@ -101,7 +102,7 @@ before(async () => {
       }
     },
   };
-assert.equal((await aplicarMigraciones(pool)).length, 13);
+assert.equal((await aplicarMigraciones(pool)).length, 14);
   assert.equal((await aplicarMigraciones(pool)).length, 0);
   for (const [ip, base, activo] of [
     [ipA, "Peruarbo", true],
@@ -186,6 +187,11 @@ const obtener = (ruta, ip = ipA) =>
   request(app)
     .get("/api" + ruta)
     .set("X-Forwarded-For", ip);
+const obtenerExcel = () => obtener('/vehiculos/exportar.xlsx').buffer(true).parse((res, cb) => {
+  const chunks = [];
+  res.on('data', chunk => chunks.push(chunk));
+  res.on('end', () => cb(null, Buffer.concat(chunks)));
+});
 const ok = (r) => {
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body.registro;
@@ -368,7 +374,7 @@ test("Backend completo de TransReport", async (t) => {
         await enviar("/vehiculos/salidas", d, { archivos: cinco() }),
       );
       assert.equal(cerrado.id, v.id);
-      assert.equal(cerrado.conductor, "CONDUCTOR");
+      assert.equal(cerrado.conductor, "PERSONAL DEL ERP");
       assert.equal(cerrado.salida.conductor, "OTRO CONDUCTOR");
       assert.equal(
         (await enviar("/vehiculos/salidas", d, { archivos: cinco() })).status,
@@ -459,7 +465,7 @@ test("Backend completo de TransReport", async (t) => {
         ),
       );
       assert.equal(firmado.firmaIngreso.dni, "12345678");
-      assert.equal(firmado.firmaIngreso.documentoFirmado.nombre, "PERSONA");
+      assert.equal(firmado.firmaIngreso.documentoFirmado.nombre, "PERSONAL DEL ERP");
       assert.equal(firmado.firmaIngreso.conformidad, true);
       assert.equal(
         (
@@ -1054,7 +1060,6 @@ test("Backend completo de TransReport", async (t) => {
 
 
 test('accesos de personal: grupo, idempotencia, duplicados y salidas', async () => {
-  await pool.query('ALTER TABLE public.personal ADD COLUMN area text');
   await pool.query("INSERT INTO public.personal(id,dni,nombre_completo,estado,cargo,area) VALUES (100,'10000000','AGENTE SP','Activo','AGENTE DE SEGURIDAD PATRIMONIAL','SEGURIDAD PATRIMONIAL'),(101,'10000001','PERSONA UNO','Activo','CONDUCTOR','OPERACIONES'),(102,'10000002','PERSONA DOS','Activo','CONDUCTOR','OPERACIONES')");
   const accesoId = randomUUID();
   const creado = await enviar('/personal/accesos', { id: accesoId, fechaProgramada:'2026-11-19T07:00',motivo:'Inicio de jornada',agenteId:100 });
@@ -1116,6 +1121,12 @@ test('ingreso con desviación conserva descripción e imágenes y valida sus dat
   const detalle=(await obtener(`/vehiculos/${r.id}`)).body.registro;
   assert.equal(detalle.descripcionDesviacion,'Espejo dañado');
   assert.equal(detalle.fotosDesviacion.length,1);
+  const excel = await obtenerExcel();
+  assert.equal(excel.status, 200);
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load(excel.body);
+  const filas = libro.getWorksheet('Archivos').getSheetValues();
+  assert.ok(filas.some(fila => fila?.includes(r.fotosDesviacion[0].id)));
   const noPermitido=await enviar('/vehiculos/ingresos',ingreso('DVN002',{desviacion:'No'}),{archivos:[...cinco(),['evidencias',png,'foto.png']]});
   assert.ok(noPermitido.status>=400);
 });
@@ -1131,10 +1142,39 @@ test('salidas con fotos de espejos y desviaciones conservan el ingreso y sus evi
   assert.equal(detalle.salida.descripcionDesviacion,'Espejo rayado');
   assert.ok(detalle.salida.fotos['Espejos 1'].id);
   assert.equal(detalle.salida.fotosDesviacion.length,1);
+  const excel = await obtenerExcel();
+  assert.equal(excel.status, 200);
+  const libro = new ExcelJS.Workbook();
+  await libro.xlsx.load(excel.body);
+  assert.ok(libro.getWorksheet('Archivos').getSheetValues().some(fila => fila?.includes(r.salida.fotosDesviacion[0].id)));
   const libre=independiente('SLD002');libre.salida=salida({incluyeEspejos:true,desviacion:'Sí',descripcionDesviacion:'Daño'});
   const sinFoto=await enviar('/vehiculos/salidas',libre,{archivos:cinco()}); assert.ok(sinFoto.status>=400);
   const independienteGuardado=ok(await enviar('/vehiculos/salidas',libre,{archivos:fotos}));
   assert.equal(independienteGuardado.ingresoRegistrado,false);assert.equal(independienteGuardado.salida.fotosDesviacion.length,1);
   const anterior=ok(await enviar('/vehiculos/salidas',independiente('SLD003'),{archivos:cinco()}));
   assert.equal(Object.keys(anterior.salida.fotos).length,5);
+});
+
+test('filtros y exportación usan fecha operativa en hora de Perú, incluso en vehículos históricos', async () => {
+  const dato = { nombre:'FECHA OPERATIVA', pendientesAnterior:'Sin pendientes', novedades:'', incidentes:'Sin incidentes', movimientos:'Sin movimientos', equipos:'Radio', acciones:'Revisión' };
+  const local = ok(await enviar('/relevos', { ...dato, fecha:'2023-02-01T23:30' }));
+  const iso = ok(await enviar('/relevos', { ...dato, fecha:'2023-02-02T04:45:00Z' }));
+  const siguiente = ok(await enviar('/relevos', { ...dato, fecha:'2023-02-02T05:00:00Z' }));
+  const consulta = await obtener('/relevos?desde=2023-02-01&hasta=2023-02-01');
+  assert.equal(consulta.status, 200, JSON.stringify(consulta.body));
+  const ids = consulta.body.registros.map(r => r.id);
+  assert.ok(ids.includes(local.id));
+  assert.ok(ids.includes(iso.id));
+  assert.ok(!ids.includes(siguiente.id));
+  const csv = await obtener('/relevos/exportar.csv?desde=2023-02-01&hasta=2023-02-01');
+  assert.ok(csv.text.includes(local.id));
+  assert.ok(!csv.text.includes(siguiente.id));
+
+  const vehiculo = ok(await enviar('/vehiculos/ingresos', ingreso('HIS123', {fecha:'2023-02-01T10:00'}), {archivos:cinco()}));
+  await pool.query('UPDATE transreport.controles_vehiculos SET datos=NULL WHERE id=$1', [vehiculo.id]);
+  const historicos = await obtener('/vehiculos?desde=2023-02-01&hasta=2023-02-01');
+  assert.equal(historicos.status, 200, JSON.stringify(historicos.body));
+  assert.ok(historicos.body.registros.some(r => r.id === vehiculo.id));
+  const invalida = await pool.query("SELECT transreport.fecha_movimiento('2023-02-30T10:00') AS fecha");
+  assert.equal(invalida.rows[0].fecha, null);
 });

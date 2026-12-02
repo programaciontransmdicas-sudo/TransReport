@@ -12,6 +12,7 @@ const modoAcceso =
 
 const cookieSegura =
   process.env.NODE_ENV === "production";
+const cookieEntreSitios = process.env.COOKIE_ENTRE_SITIOS === "true";
 
 if (!["credencial", "red"].includes(modoAcceso)) {
   throw new Error(
@@ -28,7 +29,7 @@ try {
   await comprobarArranque(pool);
 } catch (error) {
   console.error(
-    ["42P01", "42703"].includes(error.code)
+    ["42P01", "42703", "42883"].includes(error.code)
       ? "Falta actualizar el esquema. Ejecute npm run migrate antes de iniciar el backend."
       : "No se pudo conectar a PostgreSQL tras los reintentos. Revise la conexión de red, el acceso a Neon y DATABASE_URL en backend/.env.",
   );
@@ -58,6 +59,7 @@ const app = crearApp({
   trustProxy: ["loopback", ...proxies],
   modoAcceso,
 cookieSegura,
+  cookieEntreSitios,
 });
 const server = app.listen(puerto, "0.0.0.0", () =>
   console.log(`Backend disponible en puerto ${puerto}`),

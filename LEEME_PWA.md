@@ -1,6 +1,6 @@
 # TransReport como aplicación instalable
 
-Este paquete integra el backend organizado por módulos, las correcciones de envíos anteriores y la PWA. No requiere nuevas dependencias ni migraciones respecto de la última entrega. Incluye el frontend compilado en `frontend/dist` y el código para volver a compilarlo.
+Este paquete integra el backend organizado por módulos, las correcciones de envíos anteriores y la PWA. Antes de arrancar el backend, ejecuta las migraciones pendientes con `npm run migrate`. Incluye el frontend compilado en `frontend/dist` y el código para volver a compilarlo.
 
 ## Preparar el proyecto
 
@@ -35,7 +35,7 @@ El equipo sigue necesitando estar habilitado en TransReport. Esta entrega no inc
 
 La dirección de la aplicación debe usar **HTTPS con un certificado confiable para ese dispositivo**. La excepción de localhost solo sirve en el mismo equipo: `http://192.168.x.x:5173` puede mostrar la web, pero no ofrece la instalación PWA completa ni su service worker.
 
-Para alojarla, publica el contenido de `frontend/dist` como sitio estático bajo HTTPS y dirige `/api/*` y `/health/*` al backend en el puerto 3001. Mantén la API bajo el mismo origen de la aplicación. Configura `CORS_ORIGINS` con ese origen exacto, sin barra final. Respeta la autorización por IP del puesto y los proxies confiables ya definidos; el proxy debe sustituir las cabeceras de IP recibidas del cliente. No hace falta abrir el puerto 3001 directamente al público.
+Para alojarla, publica el contenido de `frontend/dist` como sitio estático bajo HTTPS y dirige `/api/*` y `/health/*` al backend en el puerto 3001. Mantén la API bajo el mismo origen de la aplicación. Configura `CORS_ORIGINS` con ese origen exacto, sin barra final. Utiliza la autorización por credencial configurada para el navegador y los proxies confiables ya definidos; el proxy debe sustituir las cabeceras de IP recibidas del cliente. No hace falta abrir el puerto 3001 directamente al público.
 
 Sirve `sw.js`, `index.html` y `manifest.webmanifest` con revalidación (`Cache-Control: no-cache`). Los archivos con hash dentro de `assets/` pueden tener caché prolongada. `sw.js` se sirve como JavaScript desde la raíz, sin redirigirlo a un login. Sube cada compilación completa para mantener juntos el HTML y sus archivos.
 

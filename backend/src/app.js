@@ -41,12 +41,15 @@ export function crearApp({
   esperaCargaMs = 15000,
   modoAcceso = "credencial",
 cookieSegura = false,
+  cookieEntreSitios = false,
 }) {
   if (!["credencial", "red"].includes(modoAcceso)) {
   throw new Error(
     "ACCESO_DISPOSITIVOS debe ser credencial o red.",
   );
 }
+  if (cookieEntreSitios && !cookieSegura)
+    throw new Error("Las cookies entre sitios requieren HTTPS y NODE_ENV=production.");
   const app = express();
   // Una sola cuota de subidas simultáneas para todos los módulos.
 const deps = {
@@ -56,6 +59,7 @@ const deps = {
   carga: crearCarga({ esperaMs: esperaCargaMs }),
   modoAcceso,
   cookieSegura,
+  cookieEntreSitios,
   limitar,
 };
 
@@ -69,6 +73,7 @@ const auth = autenticarDispositivo(pool, {
   app.use(identificarSolicitud);
   app.use(
     cors({
+      credentials: true,
       origin(origen, cb) {
         cb(
           !origen || origenes.includes(origen)

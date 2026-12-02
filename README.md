@@ -1,8 +1,8 @@
 # TransReport — Seguridad Patrimonial y PWA
 
-Esta entrega incluye la aplicación instalable y el backend organizado por módulos. Para preparar la presentación, conservar tu configuración e instalarla, sigue [LEEME_PWA.md](LEEME_PWA.md). Desde la raíz, `npm run dev:backend` inicia la API y, en otra terminal, `npm run pwa` compila y abre la vista previa en el puerto 5173. El frontend compilado está en `frontend/dist`. No hay nuevas migraciones ni dependencias respecto de la última entrega.
+Esta entrega incluye la aplicación instalable y el backend organizado por módulos. Para preparar la presentación, conservar tu configuración e instalarla, sigue [LEEME_PWA.md](LEEME_PWA.md). Desde la raíz, `npm run dev:backend` inicia la API y, en otra terminal, `npm run pwa` compila y abre la vista previa en el puerto 5173. El frontend compilado está en `frontend/dist`. Consulta las migraciones pendientes antes de actualizar cada instalación.
 
-La app conserva el diseño claro aprobado y el camión con sus cinco vistas. Sus cinco controles son Vehículos, Personal, Llaves, Relevos y Rondas. Abre directamente desde equipos habilitados por su **IP interna**, sin pedir token, usuario ni dirección del servidor.
+La app conserva el diseño claro aprobado y el camión con sus cinco vistas. Sus cinco controles son Vehículos, Personal, Llaves, Relevos y Rondas. Por defecto, el acceso se habilita por navegador mediante un código de un solo uso; no se solicita usuario ni dirección del servidor al operador.
 
 Terceros y Activos se retiran de la navegación, los formularios y el historial de la app. Sus datos y operaciones del backend se conservan para la futura integración con el ERP; esta actualización no desarrolla ese módulo del ERP.
 
@@ -10,54 +10,28 @@ Rondas pregunta primero si se presentaron anomalías. Si respondes No, solicita 
 
 En Relevo de turnos, «Pendientes de turno anterior» pasa a llamarse «Pendientes» y sigue siendo obligatorio. Se mantiene su clave interna para conservar historial y reintentos.
 
-## Actualizar tu copia
+## Actualizar e iniciar
 
-Copia los archivos `backend` y `frontend` de la actualización sobre tu proyecto y conserva tu `backend/.env`. La actualización no incluye ni reemplaza ese archivo. No hay dependencias nuevas.
+Conserva el archivo `backend/.env` existente y ejecuta `npm ci`, `npm run migrate` y `npm run dev:backend` desde la raíz. En otra terminal ejecuta `npm run dev`. La migración 014 agrega una función para filtrar por fecha de movimiento sin modificar registros existentes.
 
-Desde la raíz `TransReport`, detén el backend y ejecuta:
-
-```powershell
-npm run migrate
-npm run dispositivo -- --nombre "Tablet de prueba" --base "Peruarbo" --ip "127.0.0.1"
-npm run dev:backend
-```
-
-En otra terminal:
+Por defecto `ACCESO_DISPOSITIVOS=credencial`. El administrador genera un código de habilitación para cada navegador:
 
 ```powershell
-npm run dev
-```
-
-El comando con nombre `Tablet de prueba` reutiliza el equipo que ya creaste con ese mismo nombre y base, conservando su identificador y sus reintentos. Si utilizaste otro nombre, coloca exactamente ese nombre o utiliza el UUID con `--asignar-ip`. Si existen varios equipos activos con igual nombre y base, el comando pide elegir el UUID.
-
-`127.0.0.1` habilita el navegador de la misma PC donde corre el backend/Vite. El acceso local mediante `::1` se normaliza a esa IP. Abre la dirección que imprime Vite, normalmente `http://localhost:5173`. La app identifica el equipo y su base automáticamente.
-
-La migración 005 añade la IP a los dispositivos existentes. No borra controles, firmas, documentos ni historial. Los dispositivos anteriores sin IP asignada no tendrán acceso hasta habilitarlos. La columna histórica `token_hash` se conserva por compatibilidad del esquema, pero no se utiliza para autorizar solicitudes.
-
-## Habilitar otro equipo de la empresa
-
-El administrador debe reservar la IP del equipo en DHCP/router para que permanezca asociada a ese equipo y no se asigne a otro.
-
-```powershell
-npm run dispositivo -- --nombre "Garita Peruarbo 01" --base "Peruarbo" --ip "192.168.1.21"
+npm run dispositivo -- --nombre "Tablet de prueba" --base "Peruarbo"
 npm run dispositivo -- --listar
-npm run dispositivo -- --asignar-ip "UUID_EXISTENTE" --ip "192.168.1.21"
+npm run dispositivo -- --vincular "UUID_EXISTENTE"
 npm run dispositivo -- --revocar "UUID_DEL_EQUIPO"
 ```
 
-Sustituye la IP de ejemplo por la dirección real. Se admiten IP privadas y loopback, no direcciones públicas ni nombres de host. Cada IP activa corresponde a un solo equipo y una sola base. Las otras bases admitidas son `Moquegua` y `Espinar`.
+El código vence a los 15 minutos y es de un solo uso. Al vincular un navegador existente se conserva el UUID necesario para recuperar envíos pendientes. La credencial dura 180 días y puede revocarse. No compartas códigos ni credenciales.
 
-Si el equipo no está habilitado, la app muestra un aviso con información para el administrador. Los operadores no rellenan ninguna configuración.
+La modalidad `ACCESO_DISPOSITIVOS=red` existe para redes privadas; requiere que la IP del equipo esté asignada en la base de datos y que los proxies confiables estén correctamente configurados. El comando actual de administración no acepta `--ip` ni `--asignar-ip`. Con `NODE_ENV=production`, el servidor exige la modalidad por credencial.
 
-Para abrir desde otro equipo, utiliza la dirección del servidor dentro de la red de la empresa. Añade el origen exacto de la app a `CORS_ORIGINS` en `backend/.env`, por ejemplo `http://192.168.1.10:5173`. `localhost` en otro equipo se refiere a ese otro equipo.
+## Orígenes, proxies y despliegue
 
-## Proxies y acceso de red
+Se recomienda servir la aplicación y la API desde el mismo origen mediante un proxy, como el configurado en `vercel.json`. Incluye el origen exacto del frontend, sin barra final, en `CORS_ORIGINS`. Declara en `PROXIES_CONFIABLES` únicamente las IP exactas de proxies propios. Mantén HTTPS y restringe el acceso de red según corresponda.
 
-Vite reenvía la IP real al backend. El backend solo acepta esa información desde loopback o desde proxies propios declarados por **IP exacta** en `PROXIES_CONFIABLES`. Por ejemplo, si un proxy de la empresa está en `192.168.1.10`, esa es la IP que se configura. La antigua variable `TRUST_PROXY` ya no se usa.
-
-El proxy propio debe añadir la IP real del cliente al final de `X-Forwarded-For`. No debe ocultar todos los clientes detrás de una misma IP autorizada. La empresa debe limitar la exposición del servidor a su red/VPN, no publicar libremente esta instalación en internet.
-
-Este mecanismo reconoce la dirección de red del equipo, no su hardware. Las reservas DHCP y las restricciones de red son parte del despliegue. Para una publicación abierta en internet se necesitaría otro esquema de acceso. HTTPS sigue siendo recomendable para transportar los datos y necesario para la etapa PWA.
+Si se compila con `VITE_API_URL` apuntando a otro origen, añade el origen del frontend a `CORS_ORIGINS`. Para dominios de sitios diferentes en producción se requiere además `COOKIE_ENTRE_SITIOS=true`, HTTPS y `NODE_ENV=production`. Los navegadores que bloquean cookies de terceros pueden impedir esta modalidad; en ese caso usa el proxy del mismo origen. No habilites esa opción sin necesidad.
 
 ## Conexión con Neon
 
@@ -69,7 +43,7 @@ Si siguen agotándose los reintentos, hay que revisar la accesibilidad de Neon, 
 
 PostgreSQL conserva los controles en el esquema `transreport` y consulta los catálogos del ERP en `public`. Cloudinary conserva los adjuntos. La API mantiene filtros, revisiones, auditoría, Excel y aislamiento entre bases.
 
-La configuración antigua con token se retira del navegador. Los envíos pendientes en IndexedDB se conservan con sus mismos datos, archivos y claves. Para recuperar uno existente, asigna la IP al **mismo UUID** de dispositivo anterior: cambiar a otro identificador no permite reutilizar su reintento. La app mantiene la opción «Recuperar envío» y no confirma un registro hasta recibir respuesta del backend.
+Los envíos pendientes en IndexedDB se conservan con sus mismos datos, archivos y claves. Para recuperar uno existente, habilita el navegador con el **mismo UUID** de dispositivo anterior: cambiar a otro identificador no permite reutilizar su reintento. La app mantiene la opción «Recuperar envío» y no confirma un registro hasta recibir respuesta del backend.
 
 Los registros de las antiguas versiones que guardaban únicamente en el navegador no se importan automáticamente.
 
@@ -81,6 +55,6 @@ npm run test:frontend
 npm run build
 ```
 
-Las verificaciones cubren acceso por IP, rechazo de equipos ajenos, cabeceras falsas, bases separadas, los cinco controles de la app, las operaciones conservadas para el ERP y recuperación de envíos. Usan SQL embebido y un transporte de archivos simulado; no modifican tus servicios reales. La conexión a tu cuenta de Neon y Cloudinary debe comprobarse en tu instalación.
+Las verificaciones cubren acceso de dispositivos, rechazo de equipos ajenos, cabeceras falsas, bases separadas, los cinco controles de la app, las operaciones conservadas para el ERP y recuperación de envíos. Usan SQL embebido y un transporte de archivos simulado; no modifican tus servicios reales. La conexión a tu cuenta de Neon y Cloudinary debe comprobarse en tu instalación.
 
 La publicación de la app en la red de la empresa y la preparación de la PWA siguen siendo pasos de despliegue. Esta entrega no publica servicios.

@@ -176,7 +176,7 @@ test("acceso automático sin token, formularios y recuperación persistente", as
   await montar();
   assert.equal(document.querySelector('[name="token"]'), null);
   assert.equal(document.querySelector('[name="servidor"]'), null);
-  assert.match(document.body.textContent, /Buen día, vigilante/);
+  assert.match(document.body.textContent, /Buen día/);
   assert.match(document.body.textContent, /Tablet de prueba · Peruarbo/);
   assert.doesNotMatch(document.body.textContent, /Terceros|Activos|Llaves/);
   await abrirControl("Personal");

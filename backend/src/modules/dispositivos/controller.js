@@ -14,6 +14,7 @@ export function crearDispositivosController({
   pool,
   modoAcceso,
   cookieSegura,
+  cookieEntreSitios,
 }) {
   return {
     async consultarAcceso(req, res) {
@@ -54,7 +55,7 @@ export function crearDispositivosController({
       res.cookie(
         nombreCookie(cookieSegura),
         resultado.credencial,
-        opcionesCookie(cookieSegura),
+        opcionesCookie(cookieSegura, cookieEntreSitios),
       );
 
       res.json({
