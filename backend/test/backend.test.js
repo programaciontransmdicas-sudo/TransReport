@@ -1100,6 +1100,33 @@ test('accesos de personal: grupo, idempotencia, duplicados y salidas', async () 
 });
 
 
+test('el supervisor solicitado registra accesos y entradas sin habilitar a otros supervisores', async () => {
+  // DNI e identificadores de prueba: no representan datos reales del personal.
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo,estado,cargo,area) VALUES (103,'90000103','CAYRO RAMIREZ, EDWIN MARCE','Activo','SUPERVISOR DE SEGURIDAD PATRIMONIAL','SEGURIDAD PATRIMONIAL'),(104,'90000104','OTRO SUPERVISOR','Activo','SUPERVISOR DE SEGURIDAD PATRIMONIAL','SEGURIDAD PATRIMONIAL'),(105,'90000105','PERSONA DE PRUEBA','Activo','CONDUCTOR','OPERACIONES')");
+  const accesoId = randomUUID();
+  const acceso = await enviar('/personal/accesos', {id:accesoId,fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:103});
+  assert.equal(acceso.status,201,JSON.stringify(acceso.body));
+  const ingreso = await enviar(`/personal/accesos/${accesoId}/ingresos`, {agenteId:103,personas:[{id:randomUUID(),dni:'90000105',fecha:'2026-11-19T12:00:00Z'}]});
+  assert.equal(ingreso.status,201,JSON.stringify(ingreso.body));
+  const otro = await enviar('/personal/accesos', {id:randomUUID(),fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:104});
+  assert.equal(otro.status,400);
+  await pool.query("UPDATE public.personal SET estado='Inactivo' WHERE id=103");
+  const inactivo = await enviar('/personal/accesos', {id:randomUUID(),fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:103});
+  assert.equal(inactivo.status,400);
+});
+
+test('la supervisora HSE solicitada registra accesos e ingresos sin habilitar a otros supervisores HSE', async () => {
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo,estado,cargo,area) VALUES (106,'90000106','CABRERA HUAMANI, ELIANA ELIZABETH','Activo','SUPERVISOR DE HSE','HSE'),(107,'90000107','OTRO SUPERVISOR HSE','Activo','SUPERVISOR DE HSE','HSE'),(108,'90000108','PERSONA HSE DE PRUEBA','Activo','CONDUCTOR','OPERACIONES')");
+  const accesoId = randomUUID();
+  const acceso = await enviar('/personal/accesos', {id:accesoId,fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:106});
+  assert.equal(acceso.status,201,JSON.stringify(acceso.body));
+  const ingreso = await enviar(`/personal/accesos/${accesoId}/ingresos`, {agenteId:106,personas:[{id:randomUUID(),dni:'90000108',fecha:'2026-11-19T12:00:00Z'}]});
+  assert.equal(ingreso.status,201,JSON.stringify(ingreso.body));
+  assert.equal((await enviar('/personal/accesos', {id:randomUUID(),fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:107})).status,400);
+  await pool.query("UPDATE public.personal SET estado='Inactivo' WHERE id=106");
+  assert.equal((await enviar('/personal/accesos', {id:randomUUID(),fechaProgramada:'2026-11-19T07:00',motivo:'Ingreso',agenteId:106})).status,400);
+});
+
 test('relevo nuevo sin observaciones conserva varios equipos y acepta el formato anterior', async () => {
   const actual = { nombre:'AGENTE RELEVO', pendientesAnterior:'Sin pendientes', novedades:'', incidentes:'Sin incidentes', movimientos:'Visita de proveedor', equipos:'Radio de comunicaci\u00f3n\nLinterna', acciones:'Verificar ingreso' };
   const creado = await enviar('/relevos',actual);

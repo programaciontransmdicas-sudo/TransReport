@@ -32,11 +32,28 @@ test('el catálogo de agentes filtra por área, cargo y estado, buscando nombre 
     (10,'AGENTE ACTIVO','10000001','AGENTE DE SEGURIDAD PATRIMONIAL','Activo','SEGURIDAD PATRIMONIAL'),
     (11,'AGENTE INACTIVO','10000002','AGENTE DE SEGURIDAD PATRIMONIAL','Inactivo','SEGURIDAD PATRIMONIAL'),
     (12,'SUPERVISOR ACTIVO','10000003','SUPERVISOR DE SEGURIDAD PATRIMONIAL','Activo','SEGURIDAD PATRIMONIAL'),
-    (13,'AGENTE OTRA AREA','10000004','AGENTE DE SEGURIDAD PATRIMONIAL','Activo','OPERACIONES')`);
+    (13,'AGENTE OTRA AREA','10000004','AGENTE DE SEGURIDAD PATRIMONIAL','Activo','OPERACIONES'),
+    (14,'CAYRO RAMIREZ, EDWIN MARCE','90000014','SUPERVISOR DE SEGURIDAD PATRIMONIAL','Activo','SEGURIDAD PATRIMONIAL'),
+    (15,'CABRERA HUAMANI, ELIANA ELIZABETH','90000015','SUPERVISOR DE HSE','Activo','HSE'),
+    (16,'OTRO SUPERVISOR HSE','90000016','SUPERVISOR DE HSE','Activo','HSE')`);
   let r = await get('/api/catalogos/buscar/agentes?q=1000000');
   assert.equal(r.status, 200); assert.deepEqual(r.body.map(x => x.id), [10]);
   r = await get('/api/catalogos/buscar/agentes?q=activo');
   assert.deepEqual(r.body.map(x => x.id), [10]);
+  r = await get('/api/catalogos/buscar/agentes?q=cayro');
+  assert.deepEqual(r.body.map(x => x.id), [14]);
+  r = await get('/api/catalogos/buscar/agentes?q=cabrera');
+  assert.deepEqual(r.body.map(x => x.id), [15]);
+  assert.deepEqual((await get('/api/catalogos/buscar/agentes?q=90000015')).body.map(x => x.id), [15]);
+  assert.deepEqual((await get('/api/catalogos/buscar/agentes?q=otro%20supervisor%20hse')).body, []);
+  await db.query("UPDATE public.personal SET estado='Inactivo' WHERE id=15");
+  assert.deepEqual((await get('/api/catalogos/buscar/agentes?q=cabrera')).body, []);
+  await db.query("UPDATE public.personal SET estado='Activo' WHERE id=15");
+  await db.query("UPDATE public.personal SET estado='Inactivo' WHERE id=14");
+  assert.deepEqual((await get('/api/catalogos/buscar/agentes?q=cayro')).body, []);
+  await db.query("UPDATE public.personal SET estado='Activo',area='OPERACIONES' WHERE id=14");
+  assert.deepEqual((await get('/api/catalogos/buscar/agentes?q=cayro')).body, []);
+  await db.query("UPDATE public.personal SET area='SEGURIDAD PATRIMONIAL' WHERE id=14");
 });
 
 test('DNI completo devuelve una persona activa única y rechaza datos dudosos', async()=>{

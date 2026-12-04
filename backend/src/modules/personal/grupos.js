@@ -1,4 +1,5 @@
 import { obtenerPersonalActivoUnico, exigirPersonalPermitido } from "../catalogos/validarPersonal.js";
+import { filtroAgenteSeguridad } from '../catalogos/repository.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { fecha, uuid, instante } from '../../utils/validaciones.js';
@@ -22,7 +23,7 @@ const respuesta = (id, base, extra={}) => ({ id, revision: 1, datos: { id, base,
 export function crearGruposPersonal() {
   return {
     async crearAcceso(c, d, _files, dispositivo) {
-      const agente = (await c.query(`SELECT nombre_completo FROM public.personal WHERE id::text=$1 AND lower(btrim(estado))='activo' AND upper(btrim(area))='SEGURIDAD PATRIMONIAL' AND upper(btrim(cargo))='AGENTE DE SEGURIDAD PATRIMONIAL'`, [d.agenteId])).rows[0];
+      const agente = (await c.query(`SELECT p.nombre_completo FROM public.personal p WHERE p.id::text=$1 AND ${filtroAgenteSeguridad}`, [d.agenteId])).rows[0];
       exigir(agente, 'Seleccione un agente de Seguridad Patrimonial activo.', 400);
       await c.query(`INSERT INTO transreport.personal_accesos(id,base,fecha_programada,motivo,agente_id,agente,programado) VALUES ($1,$2,$3,$4,$5,$6,$7)`,[d.id,dispositivo.base,new Date(instante(d.fechaProgramada)).toISOString(),d.motivo,d.agenteId,agente.nombre_completo,d.programado !== false]);
       return respuesta(d.id, dispositivo.base, { motivo:d.motivo, agente:agente.nombre_completo, fechaProgramada:d.fechaProgramada });
@@ -30,7 +31,7 @@ export function crearGruposPersonal() {
     async ingresos(c, d, _files, dispositivo, _intentadas, req) {
       const acceso = (await c.query('SELECT * FROM transreport.personal_accesos WHERE id=$1 AND base=$2 FOR SHARE',[req.registroId,dispositivo.base])).rows[0];
       exigir(acceso, 'Acceso programado no encontrado en esta base.', 404);
-      const agente = (await c.query(`SELECT nombre_completo FROM public.personal WHERE id::text=$1 AND lower(btrim(estado))='activo' AND upper(btrim(area))='SEGURIDAD PATRIMONIAL' AND upper(btrim(cargo))='AGENTE DE SEGURIDAD PATRIMONIAL'`, [d.agenteId])).rows[0];
+      const agente = (await c.query(`SELECT p.nombre_completo FROM public.personal p WHERE p.id::text=$1 AND ${filtroAgenteSeguridad}`, [d.agenteId])).rows[0];
       exigir(agente, 'Seleccione un agente de Seguridad Patrimonial activo.', 400);
       const personas = [...d.personas].sort((a,b)=>a.dni.localeCompare(b.dni));
       for (const p of personas) await bloquear(c, `personal:${p.dni}`);

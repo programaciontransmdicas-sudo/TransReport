@@ -1,3 +1,17 @@
+// Mismo criterio para la búsqueda y la validación de quien registra ingresos.
+// Las excepciones corresponden únicamente a las personas solicitadas y usan sus fichas reales.
+export const filtroAgenteSeguridad = `
+  lower(btrim(p.estado)) = 'activo'
+  AND (
+    (upper(btrim(p.area)) = 'SEGURIDAD PATRIMONIAL' AND (
+      upper(btrim(p.cargo)) = 'AGENTE DE SEGURIDAD PATRIMONIAL'
+      OR (upper(btrim(p.cargo)) = 'SUPERVISOR DE SEGURIDAD PATRIMONIAL'
+        AND upper(btrim(p.nombre_completo)) = 'CAYRO RAMIREZ, EDWIN MARCE')
+    ))
+    OR (upper(btrim(p.cargo)) = 'SUPERVISOR DE HSE'
+      AND upper(btrim(p.nombre_completo)) = 'CABRERA HUAMANI, ELIANA ELIZABETH')
+  )`;
+
 export function crearCatalogosRepository(pool) {
   return {
     async buscarConductorPorDni(dni) {
@@ -15,9 +29,7 @@ export function crearCatalogosRepository(pool) {
     async buscarAgentes(texto) {
       return (await pool.query(`SELECT p.id, p.nombre_completo, p.dni, p.cargo
         FROM public.personal p
-        WHERE lower(btrim(p.estado)) = 'activo'
-          AND upper(btrim(p.area)) = 'SEGURIDAD PATRIMONIAL'
-          AND upper(btrim(p.cargo)) = 'AGENTE DE SEGURIDAD PATRIMONIAL'
+        WHERE ${filtroAgenteSeguridad}
           AND (position(lower($1) in lower(coalesce(p.nombre_completo,''))) > 0
             OR position($1 in coalesce(p.dni::text,'')) > 0)
         ORDER BY p.nombre_completo, p.id LIMIT 10`, [texto])).rows;
