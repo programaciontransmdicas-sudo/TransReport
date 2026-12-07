@@ -216,6 +216,10 @@ export function crearCliente({
       if (enviando) throw new ErrorApi("Espere a que termine el envío.");
       const envio = await cola.leer();
       if (!envio?.rechazo) throw new ErrorApi("No hay un envío rechazado para descartar.");
+      const c = config();
+if (envio.servidor !== c.servidor || envio.dispositivo !== c.dispositivo?.id) {
+  throw new ErrorApi("El envío pertenece a otro equipo.", 403);
+}
       await cola.descartarRechazado(envio.clave);
       notificarCambio(EVENTO_ENVIO);
     },

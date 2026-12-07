@@ -421,7 +421,11 @@ function ArchivoVista({ archivo }) {
       {url && (
         <a
           href={url}
-          download={nombre}
+          download={
+  /^(jpg|png|webp|pdf|doc|docx)$/.test(archivo.formato || "")
+    ? `archivo.${archivo.formato}`
+    : nombre
+}
           target="_blank"
           rel="noopener noreferrer"
         >

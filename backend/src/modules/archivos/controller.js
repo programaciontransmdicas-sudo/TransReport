@@ -2,6 +2,7 @@ import { pipeline } from "node:stream/promises";
 import { uuid } from "../../utils/validaciones.js";
 import { exigir } from "../../utils/reglas.js";
 import { obtenerArchivo } from "./repository.js";
+import {nombreDescargaSeguro} from "./service.js";
 export function crearArchivosController({ pool, almacen }) {
   return {
     async descargar(req, res) {
@@ -18,7 +19,7 @@ export function crearArchivosController({ pool, almacen }) {
         res.set("Content-Type", archivo.mime);
         res.set(
           "Content-Disposition",
-          `${archivo.recurso === "image" ? "inline" : "attachment"}; filename="archivo.${archivo.formato}"; filename*=UTF-8''${encodeURIComponent(archivo.nombre).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+          `${archivo.recurso === "image" ? "inline" : "attachment"}; filename="archivo.${archivo.formato}"; filename*=UTF-8''${encodeURIComponent(nombreDescargaSeguro(archivo.nombre, archivo.formato)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
         );
         await pipeline(stream, res, { signal: controller.signal });
       } catch (error) {

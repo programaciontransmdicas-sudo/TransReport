@@ -3,6 +3,12 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import { exigir } from "../../utils/reglas.js";
+export function nombreDescargaSeguro(nombre, formato) {
+  const original = path.basename(String(nombre || "").replace(/\\/g, "/"));
+  const limpio = path.parse(original).name.replace(/[^\p{L}\p{N}_-]+/gu, "_");
+  const base = Array.from(limpio).slice(0, 120).join("");
+  return `${base || "archivo"}.${formato}`;
+}
 export async function identificarArchivos(files = {}) {
   const resultado = [];
   for (const [campo, lista] of Object.entries(files))
@@ -31,9 +37,7 @@ export async function identificarArchivos(files = {}) {
         formato: ext,
         mime: tipo.mime,
         recurso: ["jpg", "png", "webp"].includes(ext) ? "image" : "raw",
-        nombre:
-          path.basename(f.originalname.replace(/\\/g, "/")).slice(0, 180) ||
-          `archivo.${ext}`,
+                nombre: nombreDescargaSeguro(f.originalname, ext),
       });
     }
   exigir(

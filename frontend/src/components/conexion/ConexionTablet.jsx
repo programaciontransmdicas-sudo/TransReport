@@ -23,11 +23,17 @@ function ArchivoPendiente({ archivo }) {
 export default function ConexionTablet({ children }) {
   const [acceso, setAcceso] = useState(null),
     [error, setError] = useState(""),
-    [pendiente, setPendiente] = useState(null),
+   [pendienteGuardado, setPendiente] = useState(null),
     [enviando, setEnviando] = useState(false),
     [ocupado, setOcupado] = useState(false),
     [version, setVersion] = useState(0),
     [mensaje, setMensaje] = useState("");
+    const pendiente =
+  acceso?.autorizado &&
+  pendienteGuardado?.dispositivo === acceso.dispositivo?.id
+    ? pendienteGuardado
+    : null;
+const pendienteAjeno = acceso?.autorizado && pendienteGuardado && !pendiente;
   const activo = useRef(false),
     secuencia = useRef(0);
   async function comprobar() {
@@ -209,6 +215,12 @@ export default function ConexionTablet({ children }) {
     );
   return (
     <ConexionContext.Provider value={{ dispositivo: acceso.dispositivo }}>
+      {pendienteAjeno && (
+  <p role="status" className="mensaje-error aviso-envio">
+    Hay un envío de otro equipo en este navegador.
+    Contacta al administrador para recuperarlo.
+  </p>
+)}
       {pendiente && !enviando && (
         <section className="aviso-envio" aria-label="Envío pendiente">
           <strong>{pendiente.rechazo ? "El servidor rechazó un envío." : "Hay un envío pendiente de confirmación."}</strong>
