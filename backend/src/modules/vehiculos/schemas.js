@@ -16,7 +16,13 @@ export const VISTAS = {
   posterior: "Parte posterior",
   cabina: "Interior de cabina",
 };
-export const VISTAS_ESPEJOS = { espejo1: "Espejos 1", espejo2: "Espejos 2" };
+export const VISTAS_ESPEJOS = {
+  espejo1: "Espejos 1",
+  espejo2: "Espejos 2",
+  espejo3: "Espejos 3",
+  espejo4: "Espejos 4",
+};
+export const VISTA_KILOMETRAJE = { fotoKilometraje: "Kilometraje" };
 export const CHECKS = [
   "Implementación completa",
   "Freno de mano, motor apagado y tacos colocados",

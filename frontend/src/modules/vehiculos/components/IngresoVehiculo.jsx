@@ -8,6 +8,7 @@ import Selector from "../../../components/comunes/Selector.jsx";
 import { nuevoId } from "../../../utils/identificador.js";
 import { useRef, useState } from "react";
 import FotosVehiculo, { VISTAS } from "./FotosVehiculo.jsx";
+import { MAX_FOTOS_ESPEJOS, MIN_FOTOS_ESPEJOS } from "../services/vistasVehiculo.js";
 import { BuscadorCatalogo } from "../../../components/catalogos/BuscadorCatalogo.jsx";
 
 import { leerConfiguracion } from "../../../services/api/configuracion.js";
@@ -150,8 +151,8 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
       return;
     }
 
-    if (fotosEspejos.length !== 2) {
-      setError("Adjunte las dos fotografías del estado de los espejos.");
+    if (fotosEspejos.length < MIN_FOTOS_ESPEJOS || fotosEspejos.length > MAX_FOTOS_ESPEJOS) {
+      setError(`Adjunte entre ${MIN_FOTOS_ESPEJOS} y ${MAX_FOTOS_ESPEJOS} fotografías del estado de los espejos.`);
       return;
     }
 
@@ -323,11 +324,12 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
         <section className="seccion-formulario espejos-ingreso">
           <div className="cabecera-seccion"><h3>Estado de los espejos</h3></div>
           <div className="ingreso-evidencias-contenido">
-            <p className="ingreso-evidencias-ayuda">Adjunta dos fotografías para mostrar el estado de los espejos.</p>
-            <SeleccionarAdjuntos titulo="Elegir fotos" archivos={fotosEspejos} onCambiar={setFotosEspejos} obligatorio maximo={2} />
-            <p className="ingreso-evidencias-contador" role="status">{fotosEspejos.length} de 2 fotografías añadidas</p>
+            <p className="ingreso-evidencias-ayuda">Adjunta entre {MIN_FOTOS_ESPEJOS} y {MAX_FOTOS_ESPEJOS} fotografías para mostrar el estado de los espejos.</p>
+            <SeleccionarAdjuntos titulo="Elegir fotos" archivos={fotosEspejos} onCambiar={setFotosEspejos} obligatorio maximo={MAX_FOTOS_ESPEJOS} />
+            <p className="ingreso-evidencias-contador" role="status">{fotosEspejos.length} de {MAX_FOTOS_ESPEJOS} fotografías añadidas</p>
           </div>
         </section>
+        
 
         <div className="campo">
           <label id="etiqueta-observaciones" htmlFor="observaciones">Observaciones</label>

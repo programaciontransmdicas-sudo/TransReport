@@ -1,5 +1,5 @@
 import useArchivoApi from "../../../hooks/useArchivoApi.js";
-import { VISTAS } from "./FotosVehiculo.jsx";
+import { VISTA_KILOMETRAJE, VISTAS, VISTAS_ESPEJOS } from "../services/vistasVehiculo.js";
 
 import { fechaLegible } from "../../../utils/fechas.js";
 
@@ -73,9 +73,9 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
       ))}
     </dl>
   );
-  const fotos = (archivos, incluirEspejos = false) => (
+  const fotos = (archivos) => (
     <div className="cuadricula-fotos">
-      {[...VISTAS, ...(incluirEspejos ? ["Espejos 1", "Espejos 2"] : [])].map((vista) =>
+      {[...VISTAS, VISTA_KILOMETRAJE, ...VISTAS_ESPEJOS].map((vista) =>
         archivos?.[vista] ? (
           <FotografiaGuardada
             key={vista}
@@ -111,7 +111,7 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
           )}
           {vehiculo.desviacion && <section><h3>Desviación encontrada</h3><p>{vehiculo.desviacion}</p>{vehiculo.descripcionDesviacion && <p>{vehiculo.descripcionDesviacion}</p>}<div className="cuadricula-fotos">{(vehiculo.fotosDesviacion || []).map((archivo, i) => <FotografiaGuardada key={archivo.id} archivo={archivo} vista={`Desviación ${i + 1}`} />)}</div></section>}
           <h3>Fotografías de ingreso</h3>
-          {fotos(vehiculo.fotos, true)}
+          {fotos(vehiculo.fotos)}
         </>
       )}
       {!soloIngreso && vehiculo.salida && (
@@ -135,7 +135,7 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
           ])}
           {vehiculo.salida.desviacion && <section><h3>Desviación encontrada en la salida</h3><p>{vehiculo.salida.desviacion}</p>{vehiculo.salida.descripcionDesviacion && <p>{vehiculo.salida.descripcionDesviacion}</p>}<div className="cuadricula-fotos">{(vehiculo.salida.fotosDesviacion || []).map((archivo, i) => <FotografiaGuardada key={archivo.id} archivo={archivo} vista={`Desviación de salida ${i + 1}`} />)}</div></section>}
           <h3>Fotografías de salida</h3>
-          {fotos(vehiculo.salida.fotos, true)}
+          {fotos(vehiculo.salida.fotos)}
         </>
       )}
     </section>

@@ -102,7 +102,7 @@ before(async () => {
       }
     },
   };
-assert.equal((await aplicarMigraciones(pool)).length, 14);
+  assert.equal((await aplicarMigraciones(pool)).at(-1)?.nombre, "015_fotos_kilometraje_espejos.sql");
   assert.equal((await aplicarMigraciones(pool)).length, 0);
   for (const [ip, base, activo] of [
     [ipA, "Peruarbo", true],
@@ -1180,6 +1180,53 @@ test('salidas con fotos de espejos y desviaciones conservan el ingreso y sus evi
   assert.equal(independienteGuardado.ingresoRegistrado,false);assert.equal(independienteGuardado.salida.fotosDesviacion.length,1);
   const anterior=ok(await enviar('/vehiculos/salidas',independiente('SLD003'),{archivos:cinco()}));
   assert.equal(Object.keys(anterior.salida.fotos).length,5);
+});
+
+test("vehículos guardan kilometraje y hasta cuatro fotos de espejos en ingreso y salida", async () => {
+  const foto = (campo) => [campo, png, `${campo}.png`];
+  const vistas = [...cinco(), foto("fotoKilometraje")];
+  const espejos = [1, 2, 3, 4].map((i) => foto(`espejo${i}`));
+  const entrada = ingreso("KMT001", {
+    incluyeEspejos: true,
+    desviacion: "Sí",
+    descripcionDesviacion: "Daño registrado",
+  });
+  const archivos = [...vistas, ...espejos];
+  const quinto = await enviar("/vehiculos/ingresos", entrada, {
+    archivos: [...archivos, foto("espejo5")],
+  });
+  assert.equal(quinto.status, 400);
+  const duplicada = await enviar("/vehiculos/ingresos", entrada, {
+    archivos: [...archivos, foto("fotoKilometraje")],
+  });
+  assert.equal(duplicada.status, 400);
+  const sinMinimo = await enviar("/vehiculos/ingresos", entrada, {
+    archivos: [...vistas, espejos[0]],
+  });
+  assert.equal(sinMinimo.status, 422);
+  assert.match(sinMinimo.body.mensaje, /espejo2/);
+
+  const evidencias = Array.from({ length: 10 }, (_, i) => ["evidencias", png, `evidencia-${i}.png`]);
+  const registrado = ok(await enviar("/vehiculos/ingresos", entrada, {
+    archivos: [...archivos, ...evidencias],
+  }));
+  assert.equal(registrado.fotosDesviacion.length, 10);
+  assert.ok(registrado.fotos.Kilometraje.id);
+  assert.ok(registrado.fotos["Espejos 4"].id);
+
+  const cerrado = ok(await enviar("/vehiculos/salidas", {
+    idIngreso: registrado.id,
+    revision: registrado.revision,
+    salida: salida({ incluyeEspejos: true }),
+  }, { archivos }));
+  const detalle = (await obtener(`/vehiculos/${cerrado.id}`)).body.registro;
+  for (const fotos of [detalle.fotos, detalle.salida.fotos]) {
+    assert.equal(Object.keys(fotos).length, 10);
+    assert.ok(fotos.Kilometraje.id);
+    assert.ok(fotos["Espejos 3"].id);
+    assert.ok(fotos["Espejos 4"].id);
+  }
+  assert.notEqual(detalle.fotos.Kilometraje.id, detalle.salida.fotos.Kilometraje.id);
 });
 
 test('filtros y exportación usan fecha operativa en hora de Perú, incluso en vehículos históricos', async () => {

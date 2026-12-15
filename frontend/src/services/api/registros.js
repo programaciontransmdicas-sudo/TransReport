@@ -1,4 +1,5 @@
 import { api } from "./cliente.js";
+import { VISTA_KILOMETRAJE } from "../../modules/vehiculos/services/vistasVehiculo.js";
 import {
   personalIngreso,
   terceros,
@@ -41,10 +42,13 @@ function adjuntos(campo, valores = []) {
     return { campo, blob, nombre: blob.name || `${campo}-${i + 1}.png` };
   });
 }
-function fotosVehiculo(fotos = {}) {
-  return Object.entries(vistas).flatMap(([campo, vista]) =>
-    adjuntos(campo, [fotos[vista]]),
-  );
+function fotosVehiculo({ fotos = {}, fotosEspejos, fotosDesviacion }) {
+  return [
+    ...Object.entries(vistas).flatMap(([campo, vista]) => adjuntos(campo, [fotos[vista]])),
+    ...adjuntos("fotoKilometraje", fotos[VISTA_KILOMETRAJE] ? [fotos[VISTA_KILOMETRAJE]] : []),
+    ...(fotosEspejos || []).flatMap((foto, i) => adjuntos(`espejo${i + 1}`, [foto])),
+    ...adjuntos("evidencias", fotosDesviacion || []),
+  ];
 }
 export function listarRegistros(tipo, filtros = {}, cursor) {
   const query = new URLSearchParams({ limite: "30" });
@@ -144,7 +148,7 @@ export function ingresarVehiculo(entrada) {
   return api.enviar(
     "/api/vehiculos/ingresos",
     datos,
-    [...fotosVehiculo(entrada.fotos), ...(entrada.fotosEspejos || []).flatMap((foto, i) => adjuntos(`espejo${i + 1}`, [foto])), ...adjuntos("evidencias", entrada.fotosDesviacion || [])],
+    fotosVehiculo(entrada),
   );
 }
 export function salirVehiculo({ ingreso, identificacion, salida, idNuevo }) {
@@ -171,7 +175,7 @@ export function salirVehiculo({ ingreso, identificacion, salida, idNuevo }) {
   return api.enviar(
     "/api/vehiculos/salidas",
     datos,
-    [...fotosVehiculo(salida.fotos), ...(salida.fotosEspejos || []).flatMap((foto, i) => adjuntos(`espejo${i + 1}`, [foto])), ...adjuntos("evidencias", salida.fotosDesviacion || [])],
+    fotosVehiculo(salida),
   );
 }
 export async function descargarExcel(tipo, filtros = {}) {

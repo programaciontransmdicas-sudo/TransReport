@@ -243,12 +243,16 @@ test("acceso automático sin token, formularios y recuperación persistente", as
   await pulsar("Inicio");
   await abrirControl("Vehículos");
   await pulsar("Registrar ingreso");
-  assert.equal(document.querySelectorAll('input[type="file"]').length, 12);
+  assert.equal(document.querySelectorAll('input[type="file"]').length, 14);
+  assert.ok(document.querySelector('[aria-label="Elegir fotografía: Kilometraje"]'));
+  assert.match(document.body.textContent, /0 de 4 fotografías añadidas/);
   assert.match(document.body.textContent, /Estado de los espejos/);
   assert.doesNotMatch(document.body.textContent, /Controles realizados/);
   await pulsar("Volver");
   await pulsar("Registrar salida");
-  assert.equal(document.querySelectorAll('input[type="file"]').length, 12);
+  assert.equal(document.querySelectorAll('input[type="file"]').length, 14);
+  assert.ok(document.querySelector('[aria-label="Elegir fotografía: Kilometraje"]'));
+  assert.match(document.body.textContent, /0 de 4 fotografías añadidas/);
   assert.match(document.body.textContent, /Estado de los espejos/);
   assert.match(document.body.textContent, /¿Se encontró una desviación/);
   assert.doesNotMatch(document.body.textContent, /Controles realizados a la salida/);

@@ -14,7 +14,8 @@ export function crearCarga({ esperaMs = 15000, maxEspera = 4 } = {}) {
         files: 20,
         fields: 1,
         fieldSize: 128 * 1024,
-        parts: 21,
+        // Busboy emite partsLimit al alcanzar el límite. Admite el JSON y 20 archivos.
+        parts: 22,
         fieldNameSize: 50,
       },
     }).fields(

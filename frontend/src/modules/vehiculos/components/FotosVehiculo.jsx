@@ -2,7 +2,7 @@ import { prepararFotoSeleccionada } from "../../../services/api/comprimirImagen.
 import IconoApp from "../../../components/comunes/IconoApp.jsx";
 import { useEffect, useState } from "react";
 
-import { VISTAS } from "../services/vistasVehiculo.js";
+import { VISTA_KILOMETRAJE, VISTAS } from "../services/vistasVehiculo.js";
 export { VISTAS };
 
 function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
@@ -55,7 +55,7 @@ function FotoIndividual({ vista, archivo, onCambiar, posicion }) {
   }
 
   return (
-    <article className={`foto-vehiculo vista-${posicion}`}>
+    <article className={posicion == null ? "foto-vehiculo" : `foto-vehiculo vista-${posicion}`}>
       <h4>{vista}</h4>
 
       {preview ? (
@@ -184,6 +184,12 @@ function FotosVehiculo({
           />
         ))}
       </div>
+
+      <FotoIndividual
+        vista={VISTA_KILOMETRAJE}
+        archivo={fotos[VISTA_KILOMETRAJE]}
+        onCambiar={(archivo) => onCambiar(VISTA_KILOMETRAJE, archivo)}
+      />
     </section>
   );
 }
