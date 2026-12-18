@@ -8,7 +8,7 @@ import Selector from "../../../components/comunes/Selector.jsx";
 import { nuevoId } from "../../../utils/identificador.js";
 import { useRef, useState } from "react";
 import FotosVehiculo, { VISTAS } from "./FotosVehiculo.jsx";
-import { MAX_FOTOS_ESPEJOS, MIN_FOTOS_ESPEJOS } from "../services/vistasVehiculo.js";
+import { MAX_FOTOS_ESPEJOS } from "../services/vistasVehiculo.js";
 import { BuscadorCatalogo } from "../../../components/catalogos/BuscadorCatalogo.jsx";
 
 import { leerConfiguracion } from "../../../services/api/configuracion.js";
@@ -151,8 +151,8 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
       return;
     }
 
-    if (fotosEspejos.length < MIN_FOTOS_ESPEJOS || fotosEspejos.length > MAX_FOTOS_ESPEJOS) {
-      setError(`Adjunte entre ${MIN_FOTOS_ESPEJOS} y ${MAX_FOTOS_ESPEJOS} fotografías del estado de los espejos.`);
+    if (fotosEspejos.length > MAX_FOTOS_ESPEJOS) {
+      setError(`Adjunte como máximo ${MAX_FOTOS_ESPEJOS} fotografías del estado de los espejos.`);
       return;
     }
 
@@ -276,7 +276,7 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
                         <BuscadorCatalogo tipo="operaciones" id={campo.nombre} name={campo.nombre} required
                           onSeleccionar={vinculoOperacion.elegirOperacion} onEditar={vinculoOperacion.editarOperacion} />
                       ) : campo.nombre === 'dni' ? (
-                        <BuscadorDniConductor conductor={conductor} id="dni" />
+                        <><BuscadorDniConductor conductor={conductor} id="dni" /><small>Al guardar el ingreso, el conductor quedará registrado también en Personal.</small></>
                       ) : campo.nombre === 'conductor' ? (
                         <input id="conductor" name="conductor" value={conductor.nombre} readOnly aria-readonly="true" placeholder="Se completa con el DNI" />
                       ) : ['placa', 'carreta'].includes(campo.nombre) ? (
@@ -324,8 +324,8 @@ function IngresoVehiculo({ onGuardar, onVolver }) {
         <section className="seccion-formulario espejos-ingreso">
           <div className="cabecera-seccion"><h3>Estado de los espejos</h3></div>
           <div className="ingreso-evidencias-contenido">
-            <p className="ingreso-evidencias-ayuda">Adjunta entre {MIN_FOTOS_ESPEJOS} y {MAX_FOTOS_ESPEJOS} fotografías para mostrar el estado de los espejos.</p>
-            <SeleccionarAdjuntos titulo="Elegir fotos" archivos={fotosEspejos} onCambiar={setFotosEspejos} obligatorio maximo={MAX_FOTOS_ESPEJOS} />
+            <p className="ingreso-evidencias-ayuda">Opcional. Adjunta hasta {MAX_FOTOS_ESPEJOS} fotografías para mostrar el estado de los espejos.</p>
+            <SeleccionarAdjuntos titulo="Elegir fotos" archivos={fotosEspejos} onCambiar={setFotosEspejos} maximo={MAX_FOTOS_ESPEJOS} />
             <p className="ingreso-evidencias-contador" role="status">{fotosEspejos.length} de {MAX_FOTOS_ESPEJOS} fotografías añadidas</p>
           </div>
         </section>

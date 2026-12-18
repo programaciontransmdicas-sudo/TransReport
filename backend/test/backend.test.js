@@ -398,7 +398,7 @@ test("Backend completo de TransReport", async (t) => {
       ok(
         await enviar(
           "/vehiculos/ingresos",
-          ingreso("OTR123", { base: "Moquegua" }),
+          ingreso("OTR123", { base: "Moquegua", dni: "87654321" }),
           { ip: ipB, archivos: cinco() },
         ),
       );
@@ -433,7 +433,13 @@ test("Backend completo de TransReport", async (t) => {
         motivo: "Trabajo",
         agente: "AB",
       };
-      persona = ok(await enviar("/personal/ingresos", d));
+      // El conductor del primer vehículo sigue dentro hasta marcar su salida de Personal.
+      assert.equal((await enviar("/personal/ingresos", d)).status, 409);
+      const auto = (await obtener(`/personal/${unidad.personalIngresoId}`)).body.registro;
+      assert.equal(auto.vehiculoIngresoId, unidad.id);
+      assert.equal(auto.estado, "En instalaciones");
+      ok(await enviar("/personal/salidas-grupo", { personas: [{ id: auto.id, revision: auto.revision, salida: "2026-10-27T10:00" }] }));
+      persona = ok(await enviar("/personal/ingresos", { ...d, fecha: "2026-10-27T11:00" }));
       assert.equal(
         (await obtener("/firmas/pendientes")).body.registros.length,
         1,
@@ -480,7 +486,7 @@ test("Backend completo de TransReport", async (t) => {
       const cerrado = ok(
         await enviar(`/personal/${persona.id}/salida`, {
           revision: 2,
-          salida: "2026-10-27T10:00",
+          salida: "2026-10-27T12:00",
         }),
       );
       assert.equal(cerrado.estado, "Salida registrada");
@@ -493,7 +499,7 @@ test("Backend completo de TransReport", async (t) => {
         (
           await enviar(`/personal/${persona.id}/salida`, {
             revision: 3,
-            salida: "2026-10-27T10:00",
+            salida: "2026-10-27T12:00",
           })
         ).status,
         409,
@@ -1200,11 +1206,16 @@ test("vehículos guardan kilometraje y hasta cuatro fotos de espejos en ingreso 
     archivos: [...archivos, foto("fotoKilometraje")],
   });
   assert.equal(duplicada.status, 400);
-  const sinMinimo = await enviar("/vehiculos/ingresos", entrada, {
+  const conUna = ok(await enviar("/vehiculos/ingresos", ingreso("KMT002", { incluyeEspejos: true }), {
     archivos: [...vistas, espejos[0]],
-  });
-  assert.equal(sinMinimo.status, 422);
-  assert.match(sinMinimo.body.mensaje, /espejo2/);
+  }));
+  assert.ok(conUna.fotos["Espejos 1"].id);
+  assert.equal(conUna.fotos["Espejos 2"], undefined);
+  const sinMinimoSalida = await enviar("/vehiculos/salidas", {
+    idIngreso: conUna.id, revision: conUna.revision, salida: salida({ incluyeEspejos: true }),
+  }, { archivos: [...vistas, espejos[0]] });
+  assert.equal(sinMinimoSalida.status, 422);
+  assert.match(sinMinimoSalida.body.mensaje, /espejo2/);
 
   const evidencias = Array.from({ length: 10 }, (_, i) => ["evidencias", png, `evidencia-${i}.png`]);
   const registrado = ok(await enviar("/vehiculos/ingresos", entrada, {
@@ -1251,4 +1262,68 @@ test('filtros y exportación usan fecha operativa en hora de Perú, incluso en v
   assert.ok(historicos.body.registros.some(r => r.id === vehiculo.id));
   const invalida = await pool.query("SELECT transreport.fecha_movimiento('2023-02-30T10:00') AS fecha");
   assert.equal(invalida.rows[0].fecha, null);
+});
+
+test("ingreso vehicular sin espejos registra al conductor una sola vez y permite su salida de Personal", async () => {
+  const dni = "90000901";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (901,$1,'CONDUCTOR DE PRUEBA')", [dni]);
+  const datos = ingreso("AUT001", { dni, incluyeEspejos: true, desviacion: "No" });
+  const clave = randomUUID();
+  const archivos = cinco();
+  const fallo = await enviar("/vehiculos/ingresos", datos, { archivos: archivos.slice(0, 4) });
+  assert.equal(fallo.status, 422);
+  fallarFoto = intentos + 1;
+  try {
+    const fallido = await enviar("/vehiculos/ingresos", datos, { archivos, clave });
+    assert.equal(fallido.status, 502);
+  } finally { fallarFoto = 0; }
+  const listar = async (ip = ipA) => (await obtener(`/personal?estado=En%20instalaciones&buscar=${dni}`, ip)).body.registros;
+  assert.equal((await listar()).length, 0);
+  assert.equal((await obtener(`/vehiculos/${datos.id}`)).status, 404);
+
+  const vehiculo = ok(await enviar("/vehiculos/ingresos", datos, { archivos, clave }));
+  assert.equal(Object.keys(vehiculo.fotos).length, 5);
+  assert.equal((await enviar("/vehiculos/ingresos", datos, { archivos, clave })).status, 200);
+  const [persona] = await listar();
+  assert.equal((await listar()).length, 1);
+  assert.equal(persona.id, vehiculo.personalIngresoId);
+  assert.equal(persona.vehiculoIngresoId, vehiculo.id);
+  assert.equal(persona.fecha, datos.fecha);
+  assert.equal(persona.base, datos.base);
+  assert.equal(persona.nombre, "CONDUCTOR DE PRUEBA");
+  assert.equal(persona.agente, datos.agente);
+  assert.equal(persona.placa, "AUT-001");
+  assert.equal(persona.motivo, "Ingreso de vehículo");
+  assert.equal(persona.firmaIngreso, undefined);
+  assert.equal((await obtener("/firmas/pendientes")).body.registros.some(p => p.id === persona.id), false);
+  assert.equal((await listar(ipB)).length, 0);
+
+  const otro = ok(await enviar("/vehiculos/ingresos", ingreso("AUT002", { dni, fecha: "2026-10-27T09:00" }), { archivos }));
+  assert.equal(otro.personalIngresoId, persona.id);
+  assert.equal((await listar()).length, 1);
+  assert.equal((await listar())[0].fecha, datos.fecha);
+  const otraBase = await enviar("/vehiculos/ingresos", ingreso("AUT003", { dni, base: "Moquegua" }), { archivos, ip: ipB });
+  assert.equal(otraBase.status, 409);
+  assert.equal((await listar(ipB)).length, 0);
+
+  // El cierre de vehículos no presume la salida física del conductor.
+  ok(await enviar("/vehiculos/salidas", { idIngreso: vehiculo.id, revision: vehiculo.revision, salida: salida() }, { archivos }));
+  assert.equal((await listar()).length, 1);
+  ok(await enviar("/personal/salidas-grupo", { personas: [{ id: persona.id, revision: persona.revision, salida: "2026-10-27T10:00" }] }));
+  assert.equal((await listar()).length, 0);
+  const reingreso = ok(await enviar("/vehiculos/ingresos", ingreso("AUT004", { dni, fecha: "2026-10-27T11:00" }), { archivos }));
+  assert.notEqual(reingreso.personalIngresoId, persona.id);
+  assert.equal((await listar()).length, 1);
+});
+
+test("ingreso vehicular reutiliza también un ingreso manual abierto sin modificarlo", async () => {
+  const dni = "90000902";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (902,$1,'OTRO CONDUCTOR DE PRUEBA')", [dni]);
+  const manual = ok(await enviar("/personal/ingresos", {
+    fecha: "2026-10-27T07:00", nombre: "CONDUCTOR", dni, operacion: "Operación", motivo: "Trabajo", agente: "AB",
+  }));
+  const vehiculo = ok(await enviar("/vehiculos/ingresos", ingreso("AUT005", { dni }), { archivos: cinco() }));
+  assert.equal(vehiculo.personalIngresoId, manual.id);
+  const vigente = (await obtener(`/personal/${manual.id}`)).body.registro;
+  assert.deepEqual(vigente, manual);
 });

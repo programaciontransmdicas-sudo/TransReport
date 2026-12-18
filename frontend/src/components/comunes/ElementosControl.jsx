@@ -181,6 +181,49 @@ export function ListaControl({
     </>
   );
 }
+function ChecklistCampo({ campo, opciones, exclusiva }) {
+  const [seleccion, setSeleccion] = useState([]);
+  const tieneExclusiva = exclusiva && opciones.includes(exclusiva);
+  const equipos = opciones.filter(opcion => !tieneExclusiva || opcion !== exclusiva);
+  const hayEquipos = equipos.some(opcion => seleccion.includes(opcion));
+
+  function cambiar(opcion, marcado) {
+    setSeleccion(actual => {
+      if (!marcado) return actual.filter(valor => valor !== opcion);
+      if (tieneExclusiva && opcion === exclusiva) return [opcion];
+      return [...actual.filter(valor => valor !== exclusiva && valor !== opcion), opcion];
+    });
+  }
+
+  return (
+    <div role="group" aria-labelledby={`etiqueta-control-${campo.nombre}`}>
+      <div className="lista-verificacion">
+        {equipos.map((opcion, indice) => (
+          <label className="lista-verificacion-opcion" key={opcion}>
+            <input id={indice === 0 ? `control-${campo.nombre}` : undefined}
+              type="checkbox" name={campo.nombre} value={opcion}
+              checked={seleccion.includes(opcion)}
+              onChange={e => cambiar(opcion, e.target.checked)} />
+            <span>{opcion}</span>
+          </label>
+        ))}
+      </div>
+      {tieneExclusiva && (
+        <div className="lista-verificacion-alternativa">
+          <label className="lista-verificacion-exclusiva">
+            <input id={equipos.length === 0 ? `control-${campo.nombre}` : undefined}
+              type="checkbox" name={campo.nombre} value={exclusiva}
+              checked={!hayEquipos && seleccion.includes(exclusiva)}
+              disabled={hayEquipos}
+              onChange={e => cambiar(exclusiva, e.target.checked)} />
+            <span>{exclusiva}</span>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FormularioControl({
   campos,
   onGuardar,
@@ -256,15 +299,9 @@ export function FormularioControl({
                     {c.obligatorio ? " *" : ""}
                   </label>
                   {c.tipo === "checklist" ? (
-                    <div className="lista-verificacion" role="group" aria-labelledby={`etiqueta-control-${c.nombre}`}>
-                      {(opcionesPorCampo[c.nombre] || c.opciones).map((opcion, indice) => (
-                        <label className="lista-verificacion-opcion" key={opcion}>
-                          <input id={indice === 0 ? `control-${c.nombre}` : undefined}
-                            type="checkbox" name={c.nombre} value={opcion} />
-                          <span>{opcion}</span>
-                        </label>
-                      ))}
-                    </div>
+                    <ChecklistCampo campo={c}
+                      opciones={opcionesPorCampo[c.nombre] || c.opciones}
+                      exclusiva={opcionesExclusivas[c.nombre] ?? c.opcionExclusiva} />
                   ) : c.opciones ? (
                     <Selector
                       id={`control-${c.nombre}`}

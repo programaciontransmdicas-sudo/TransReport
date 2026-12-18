@@ -1,3 +1,4 @@
+import { buscarIngresoAbierto, guardarPersonal } from "../personal/repository.js";
 import { obtenerPersonalActivoUnico } from "../catalogos/validarPersonal.js";
 import {
   buscarVehiculosMaestro,
@@ -29,12 +30,12 @@ import {
 const mostrar = (v) => (v ? `${v.slice(0, 3)}-${v.slice(3)}` : "");
 const camposOpcionales = new Set([...Object.keys(VISTA_KILOMETRAJE), "espejo3", "espejo4"]);
 
-function seleccionarFotosMovimiento(archivos, incluyeEspejos) {
+function seleccionarFotosMovimiento(archivos, incluyeEspejos, { espejosOpcionales = false } = {}) {
   // Los envíos de versiones anteriores pueden no incluir el indicador de espejos.
   const vistas = { ...VISTAS, ...VISTA_KILOMETRAJE, ...(incluyeEspejos ? VISTAS_ESPEJOS : {}) };
   exigirCamposArchivos(archivos, [...Object.keys(vistas), "evidencias"]);
   return Object.entries(vistas).flatMap(([campo, vista]) =>
-    seleccionarArchivos(archivos, campo, { min: camposOpcionales.has(campo) ? 0 : 1, max: 1 })
+    seleccionarArchivos(archivos, campo, { min: camposOpcionales.has(campo) || (espejosOpcionales && Object.hasOwn(VISTAS_ESPEJOS, campo)) ? 0 : 1, max: 1 })
       .map((archivo) => ({ vista, archivo })),
   );
 }
@@ -92,7 +93,7 @@ export function crearVehiculosService({ almacen }) {
     async ingreso(c, d, files, dispositivo, intentadas) {
       const base = baseAutorizada(d.base, dispositivo);
       const { incluyeEspejos, ...informacion } = d;
-      const fotosMovimiento = seleccionarFotosMovimiento(files, incluyeEspejos);
+      const fotosMovimiento = seleccionarFotosMovimiento(files, incluyeEspejos, { espejosOpcionales: true });
       const evidencias = seleccionarArchivos(files, "evidencias", { max: 10 });
       exigir(d.desviacion === "Sí" || (!d.descripcionDesviacion && !evidencias.length), "Las evidencias requieren indicar que existe una desviación.");
       exigir(d.desviacion !== "Sí" || d.descripcionDesviacion, "Describa la desviación encontrada.");
@@ -116,7 +117,31 @@ export function crearVehiculosService({ almacen }) {
         origenRegistro: "DISPOSITIVO_COMPARTIDO",
         fotos: {},
       };
+      // Comparte el bloqueo por DNI con los ingresos manuales y grupales.
+      await bloquear(c, `personal:${datos.dni}`);
+      const [abierto] = await buscarIngresoAbierto(c, datos.dni, { bloquear: true });
+      exigir(!abierto || abierto.base === base,
+        "El conductor ya tiene un ingreso abierto en otra base. Registre su salida antes de continuar.", 409);
+      datos.personalIngresoId = abierto?.id || randomUUID();
       const row = await guardarVehiculo(c, datos, { nuevo: true });
+      // Ambos ingresos se guardan en la misma transacción de la operación.
+      if (!abierto) {
+        await guardarPersonal(c, {
+          id: datos.personalIngresoId,
+          base,
+          fecha: datos.fecha,
+          nombre: datos.conductor,
+          dni: datos.dni,
+          personalId: conductor.id,
+          motivo: "Ingreso de vehículo",
+          agente: datos.agente,
+          operacion: datos.operacion,
+          placa: datos.placa,
+          registradoEn: new Date().toISOString(),
+          estado: "En instalaciones",
+          vehiculoIngresoId: datos.id,
+        }, { nuevo: true });
+      }
       datos.fotos = await movimiento(c, datos, "INGRESO", fotosMovimiento, intentadas);
       if (d.desviacion === "Sí") {
         const guardadas = await guardarArchivos({ cliente: c, almacen, tipo: "vehiculos", registroId: datos.id, base, fotos: evidencias, intentadas });

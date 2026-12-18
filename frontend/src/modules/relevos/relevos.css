@@ -5,3 +5,9 @@
 .lista-verificacion input[type="checkbox"]:focus-visible { outline:2px solid #7057ed; outline-offset:2px; }
 .lista-verificacion-opcion span { overflow-wrap:anywhere; }
 .panel-control[data-control="relevos"] .datos-detalle dd { white-space:pre-line; }
+
+.lista-verificacion-alternativa { margin-top:12px; padding-top:4px; border-top:1px solid #e5e4f0; }
+.formulario .campo .lista-verificacion-exclusiva { display:inline-flex; align-items:center; gap:8px; min-height:44px; width:fit-content; margin:0; color:#526079; font-size:13px; font-weight:400; cursor:pointer; }
+.formulario .campo .lista-verificacion-exclusiva input[type="checkbox"] { width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:none; padding:0; margin:0; box-shadow:none; accent-color:#7057ed; }
+.formulario .campo .lista-verificacion-exclusiva input[type="checkbox"]:focus-visible { outline:2px solid #7057ed; outline-offset:2px; }
+.formulario .campo .lista-verificacion-exclusiva:has(input:disabled) { opacity:.55; cursor:not-allowed; }

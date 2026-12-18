@@ -92,7 +92,7 @@ export default function PersonalPanel({ onBloqueo, solicitud }) {
       setMensaje(`${marcados.length} ${c.vista==='ingresos'?'ingreso(s)':'salida(s)'} guardado(s).`); volver();
     } catch(e){setError(e.message)} finally{enCurso.current=false;setCargando(false)}
   }
-  const camposDetalle=[{nombre:'base',etiqueta:'Base'},{nombre:'nombre',etiqueta:'Nombre'},{nombre:'dni',etiqueta:'DNI'},{nombre:'fecha',etiqueta:'Ingreso'},{nombre:'motivo',etiqueta:'Motivo'},{nombre:'agente',etiqueta:'Agente'},{nombre:'operacion',etiqueta:'Cliente / Operación'},{nombre:'salida',etiqueta:'Salida'}];
+  const camposDetalle=[{nombre:'base',etiqueta:'Base'},{nombre:'nombre',etiqueta:'Nombre'},{nombre:'dni',etiqueta:'DNI'},{nombre:'fecha',etiqueta:'Ingreso'},{nombre:'motivo',etiqueta:'Motivo'},...(c.seleccionado?.vehiculoIngresoId ? [{nombre:'placa',etiqueta:'Vehículo de ingreso'}] : []),{nombre:'agente',etiqueta:'Agente'},{nombre:'operacion',etiqueta:'Cliente / Operación'},{nombre:'salida',etiqueta:'Salida'}];
   return <MarcoControl titulo="Ingreso y salida de personal" control={{...c, recargar: () => Promise.all([c.recargar(), cargarAccesos()])}}>
     {mensaje && c.vista==='lista' && <p className="mensaje-exito" role="status">{mensaje}</p>}
     {error && <p className="mensaje-error" role="alert">{error}</p>}
@@ -141,7 +141,7 @@ export default function PersonalPanel({ onBloqueo, solicitud }) {
       </section>
       <div className="personal-resumen"><strong>Personal {c.vista==='ingresos'?'disponible':'en instalaciones'}</strong><span className="personal-contador" role="status">{marcados.length} seleccionada(s)</span></div>
       <div className="personal-lista">{filtrados.map(p=><article className="personal-fila" key={p.id}>
-        <label><input type="checkbox" checked={false} disabled={cargando} onChange={()=>marcar(p)} /><span><strong>{p.nombre_completo || p.nombre}</strong><small>DNI: {p.dni}</small></span></label>
+        <label><input type="checkbox" checked={false} disabled={cargando} onChange={()=>marcar(p)} /><span><strong>{p.nombre_completo || p.nombre}</strong><small>DNI: {p.dni}</small>{p.vehiculoIngresoId && <small>Ingreso vehicular · {p.placa}</small>}</span></label>
       </article>)}</div>
       {!filtrados.length && <p>{busqueda || Object.values(filtros).some(Boolean) ? 'No se encontraron personas con estos filtros.' : 'No hay más personas disponibles.'}</p>}
       <section className="personal-seleccion" aria-labelledby="personal-seleccion-titulo">

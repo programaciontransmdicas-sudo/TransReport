@@ -115,32 +115,14 @@ export default function InicioApp({
         <div className="bienvenida-texto">
           <p className="fecha-app">{fecha}</p>
           <h2>Buen día</h2>
-          <p className="subtitulo-app">
-            Todo listo para cuidar lo que nos mueve.
-          </p>
+          
         </div>
         <span className="saludo-sol">
           <IconoApp nombre="sol" />
         </span>
       </div>
       <div className="resumen-inicio">
-        <section className="hero-operacion">
-          <div className="hero-contenido">
-            <span className="hero-etiqueta">Tu turno, bajo control</span>
-            <h3>
-              Un movimiento.
-              <br />
-              Todo en orden.
-            </h3>
-            <p>Registra accesos, entregas y recorridos desde un solo lugar.</p>
-            <button type="button" onClick={() => onRegistrar()}>
-              Registrar operación <IconoApp nombre="flecha" />
-            </button>
-          </div>
-          <div className="hero-ilustracion">
-            <IlustracionTurno />
-          </div>
-        </section>
+        
         <div className="metricas-app">
           <div className="metrica-app">
             <span className="icono-metrica">

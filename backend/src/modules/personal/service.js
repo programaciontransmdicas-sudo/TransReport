@@ -42,6 +42,7 @@ export function crearPersonalService({ almacen }) {
       const tipo = "personal";
       let nuevo;
 
+      exigir(!actual.vehiculoIngresoId, "El ingreso vinculado a un vehículo no requiere firma adicional.", 409);
       exigir(!actual.firmaIngreso, "El ingreso ya está firmado.", 409);
       exigirCamposArchivos(files, ["firma"]);
       const firma = seleccionarArchivos(files, "firma", {

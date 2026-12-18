@@ -11,7 +11,7 @@ const consulta = `
     d.credencial_version,
     o.clave,
     e.id,
-    transreport.fecha_movimiento(NULL::text) AS fecha_movimiento
+    transreport.fecha_movimiento(NULL::text) AS fecha_movimiento      
   FROM
     transreport.controles_vehiculos c,
     transreport.registros r,
@@ -25,7 +25,7 @@ export function esFalloTemporal(error) {
   return (
     [
       "ETIMEDOUT",
-      "ECONNRESET",
+      "ECONNRESET", 
       "EPIPE",
       "57P01",
       "57P02",

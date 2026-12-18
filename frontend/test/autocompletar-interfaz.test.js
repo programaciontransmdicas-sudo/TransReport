@@ -82,9 +82,9 @@ test('seleccionar placa permanece disponible si el foco se pierde antes del clic
 });
 
 test('ingreso de vehículo busca y exige seleccionar un agente de seguridad', async () => {
-  let consulta = '';
+  let consulta = '', guardado;
   api.pedir = async (url) => { if (url.includes('/conductores/')) return {json:async()=>({conductor:{id:5,nombre_completo:'PEREZ, ANA',dni:'12345678'}})}; consulta = url; return { json: async () => [{ id: 10, nombre_completo: 'AGENTE, ANA', dni: '10000001', cargo: 'AGENTE DE SEGURIDAD PATRIMONIAL' }] }; };
-  await act(async () => root.render(h(IngresoVehiculo, { onGuardar: () => {}, onVolver: () => {} })));
+  await act(async () => root.render(h(IngresoVehiculo, { onGuardar: datos => { guardado = datos; }, onVolver: () => {} })));
   const form = document.querySelector('form');
   for (const [id, texto] of [['origen', 'Ejemplo: base'], ['repuesto', 'Presente'], ['carga', 'Sin carga']]) {
     const selector = document.getElementById(id);
@@ -111,6 +111,24 @@ test('ingreso de vehículo busca y exige seleccionar un agente de seguridad', as
   completar();
   await act(async () => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
   assert.match(document.body.textContent, /Faltan fotografías/);
+  const espejos = document.querySelector('.espejos-ingreso');
+  assert.match(espejos.textContent, /Opcional/);
+  assert.doesNotMatch(espejos.textContent, /Elegir fotos \*/);
+  for (const vista of ['Frente', 'Lateral izquierdo', 'Lateral derecho', 'Parte posterior', 'Interior de cabina']) {
+    const input = document.querySelector(`input[aria-label="Elegir fotografía: ${vista}"]`);
+    assert.ok(input);
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], 'foto.png', { type: 'image/png' })] });
+    await act(async () => input.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+  }
+  const desviacion = document.getElementById('desviacion');
+  await act(async () => desviacion.click());
+  const no = [...desviacion.parentElement.querySelectorAll('[role=option]')].find(o => o.textContent === 'No');
+  await act(async () => no.click());
+  completar();
+  await act(async () => form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  assert.ok(guardado);
+  assert.equal(guardado.fotosEspejos.length, 0);
+  assert.equal(Object.keys(guardado.fotos).length, 5);
 });
 
 test('desviación muestra descripción y fotos solo al elegir Sí', async () => {
