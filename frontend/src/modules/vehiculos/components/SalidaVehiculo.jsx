@@ -16,8 +16,9 @@ import { fechaLocal, fechaParaCampo } from "../../../utils/registros.js";
 function CamposConductorSalida({ conductor }) {
   return <>
     <div className="campo">
-      <label htmlFor="dni-salida">DNI del conductor *</label>
+      <label htmlFor="dni-salida">DNI del conductor que sale *</label>
       <BuscadorDniConductor conductor={conductor} id="dni-salida" />
+      <small>Verifique el DNI de quien realmente se retira. Si tiene un ingreso personal abierto en esta base, se registrará su salida al guardar.</small>
     </div>
     <div className="campo">
       <label htmlFor="conductor-salida">Apellidos y nombres del conductor *</label>

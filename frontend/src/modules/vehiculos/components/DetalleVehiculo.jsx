@@ -30,6 +30,14 @@ export function FirmaRegistrada({ firma }) {
   );
 }
 
+const mensajesSalidaPersonal = {
+  REGISTRADA: "La salida del conductor se registró también en Personal.",
+  SIN_INGRESO: "No se encontró un ingreso personal abierto para el conductor. Si ya se registró su salida, no es necesario repetirla.",
+  OTRA_BASE: "El conductor tiene un ingreso personal abierto en otra base. No se modificó ese registro.",
+  FECHA_ANTERIOR: "La hora de salida vehicular es anterior al ingreso personal abierto. Revise los movimientos de Personal.",
+  DNI_NO_CONFIRMADO: "La versión anterior del formulario no confirmó el DNI de salida. Revise los movimientos de Personal.",
+};
+
 function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
   const sinIngreso =
     vehiculo.ingresoRegistrado === false ||
@@ -95,6 +103,12 @@ function DetalleVehiculo({ vehiculo, onVolver, soloIngreso = false }) {
       )}
       <h2>{vehiculo.placa}</h2>
       <p>{sinIngreso ? "Detalle de salida" : "Detalle del ingreso"}</p>
+      {!soloIngreso && mensajesSalidaPersonal[vehiculo.salida?.estadoPersonal] && (
+        <p role="status" className={vehiculo.salida.estadoPersonal === "REGISTRADA" ? "mensaje-exito" : "nota-movimiento"}>
+          {vehiculo.salida.estadoPersonal !== "REGISTRADA" && <strong>Salida del vehículo guardada. Atención: </strong>}
+          {mensajesSalidaPersonal[vehiculo.salida.estadoPersonal]}
+        </p>
+      )}
       {sinIngreso && (
         <p className="nota-movimiento">
           Salida registrada sin ingreso previo en la app.

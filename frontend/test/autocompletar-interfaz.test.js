@@ -15,6 +15,7 @@ const { FormularioControl } = await vite.ssrLoadModule('/src/components/comunes/
 const { personalIngreso } = await vite.ssrLoadModule('/src/config/camposFormularios.js');
 const { default: IngresoVehiculo } = await vite.ssrLoadModule('/src/modules/vehiculos/components/IngresoVehiculo.jsx');
 const { default: SalidaVehiculo } = await vite.ssrLoadModule('/src/modules/vehiculos/components/SalidaVehiculo.jsx');
+const { default: DetalleVehiculo } = await vite.ssrLoadModule('/src/modules/vehiculos/components/DetalleVehiculo.jsx');
 api.obtener = async ruta => ruta === '/api/configuracion' ? {opciones:[['origen','Ejemplo: base'],['destino','Ejemplo: taller'],['repuesto','Presente'],['carga','Sin carga']].map(([campo,valor])=>({modulo:'vehiculos',campo,valor,activo:true}))} : {registros:[]};
 establecerEquipo({ id:'tablet', base:'Peruarbo' });
 let fallo=false;
@@ -47,6 +48,7 @@ test('la salida vinculada consulta el DNI del ingreso y permite actualizarlo', a
  api.pedir=async url=>({json:async()=>({conductor:{dni:url.slice(-8),nombre_completo:'CONDUCTOR CONSULTADO'}})});
  await act(async()=>root.render(h(SalidaVehiculo,{key:'salida-vinculada',vehiculo:{dni:'12345678',placa:'ABC123',fecha:'2026-10-27T08:00',kilometraje:100},onGuardar:()=>{},onVolver:()=>{}})));
  await act(async()=>{await espera()}); assert.equal(document.getElementById('conductor-salida').value,'CONDUCTOR CONSULTADO');
+ assert.match(document.body.textContent,/DNI del conductor que sale/); assert.match(document.body.textContent,/quien realmente se retira/);
  await escribir(document.getElementById('dni-salida'),'87654321'); assert.equal(document.getElementById('conductor-salida').value,'CONDUCTOR CONSULTADO');
 });
 
@@ -191,3 +193,20 @@ for (const [nombre, Componente, idDni, idNombre] of [
   assert.equal(nombreInput.value,'PEREZ, ANA');assert.equal(nombreInput.readOnly,true);
  });
 }
+
+test('el detalle confirma la salida personal o conserva la advertencia de una salida vehicular guardada', async () => {
+ const vehiculo = { placa: 'CAM-002', estado: 'Salida registrada', base: 'Peruarbo', ingresoRegistrado: false, conductor: 'CONDUCTOR REAL', dni: '12345678', salida: { fecha: '2026-10-27T10:00', agente: 'AGENTE', kilometraje: 100, conductor: 'CONDUCTOR REAL', dni: '12345678', destino: 'Base' } };
+ for (const [estadoPersonal, texto] of [
+   ['REGISTRADA', /La salida del conductor se registró también en Personal/],
+   ['SIN_INGRESO', /No se encontró un ingreso personal abierto/],
+   ['OTRA_BASE', /ingreso personal abierto en otra base/],
+   ['FECHA_ANTERIOR', /hora de salida vehicular es anterior/],
+   ['DNI_NO_CONFIRMADO', /no confirmó el DNI de salida/],
+ ]) {
+   await act(async () => root.render(h(DetalleVehiculo, { vehiculo: { ...vehiculo, salida: { ...vehiculo.salida, estadoPersonal } } })));
+   assert.match(document.querySelector('[role="status"]').textContent, texto);
+   if (estadoPersonal !== 'REGISTRADA') assert.match(document.querySelector('[role="status"]').textContent, /Salida del vehículo guardada/);
+ }
+ await act(async () => root.render(h(DetalleVehiculo, { vehiculo })));
+ assert.equal(document.querySelector('[role="status"]'), null);
+});

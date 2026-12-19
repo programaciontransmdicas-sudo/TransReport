@@ -1,4 +1,4 @@
-import { buscarIngresoAbierto, guardarPersonal } from "../personal/repository.js";
+import { buscarIngresoAbierto, obtenerPersonal, guardarPersonal } from "../personal/repository.js";
 import { obtenerPersonalActivoUnico } from "../catalogos/validarPersonal.js";
 import {
   buscarVehiculosMaestro,
@@ -88,6 +88,33 @@ export function crearVehiculosService({ almacen }) {
       fotos[vista] = referencia;
     }
     return fotos;
+  }
+  async function cerrarConductor(c, datos, dniSalidaConfirmado) {
+    const salida = datos.salida;
+    // Una versión anterior puede enviar una salida vinculada sin DNI de salida.
+    // No presumir que quien condujo al ingresar es quien está saliendo.
+    if (!dniSalidaConfirmado) return { estadoPersonal: "DNI_NO_CONFIRMADO" };
+
+    await bloquear(c, `personal:${salida.dni}`);
+    const [abierto] = await buscarIngresoAbierto(c, salida.dni, { bloquear: true });
+    if (!abierto) return { estadoPersonal: "SIN_INGRESO" };
+    if (abierto.base !== datos.base) return { estadoPersonal: "OTRA_BASE" };
+
+    const { datos: persona } = await obtenerPersonal(c, abierto.id, datos.base, { bloquear: true });
+    // Una salida registrada tarde no debe cerrar un ingreso posterior.
+    if (!(instante(salida.fecha) >= instante(persona.fecha)))
+      return { estadoPersonal: "FECHA_ANTERIOR" };
+
+    await guardarPersonal(c, {
+      ...persona,
+      salida: salida.fecha,
+      salidaRegistradaEn: new Date().toISOString(),
+      estado: "Salida registrada",
+      vehiculoSalidaId: datos.id,
+      placaSalida: datos.placa,
+      agenteSalida: salida.agente,
+    });
+    return { estadoPersonal: "REGISTRADA", personalIngresoId: persona.id };
   }
   return {
     async ingreso(c, d, files, dispositivo, intentadas) {
@@ -195,7 +222,11 @@ export function crearVehiculosService({ almacen }) {
           "El kilometraje de salida no puede ser menor al ingreso.",
         );
       }
-      const dniSalida = !d.idIngreso ? d.identificacion.dni : (d.salida.dni || row.datos.dni);
+      // En una salida libre ambas identificaciones deben corresponder al mismo conductor.
+      exigir(d.idIngreso || !d.salida.dni || d.salida.dni === d.identificacion.dni,
+        "El DNI del conductor de salida no coincide con la identificación de la unidad.");
+      const dniSalidaConfirmado = d.idIngreso ? d.salida.dni : d.identificacion.dni;
+      const dniSalida = dniSalidaConfirmado || row.datos.dni;
       const conductorSalida = await obtenerPersonalActivoUnico(c, dniSalida);
       const independiente = !row;
       const datos = row
@@ -223,6 +254,8 @@ export function crearVehiculosService({ almacen }) {
         fotos: {},
       };
       if (independiente) row = await guardarVehiculo(c, datos, { nuevo: true });
+      // El cierre de Personal forma parte de la misma transacción que las fotos y la salida vehicular.
+      Object.assign(datos.salida, await cerrarConductor(c, datos, dniSalidaConfirmado));
       datos.salida.fotos = await movimiento(
         c,
         datos,

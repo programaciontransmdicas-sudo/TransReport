@@ -1306,8 +1306,9 @@ test("ingreso vehicular sin espejos registra al conductor una sola vez y permite
   assert.equal(otraBase.status, 409);
   assert.equal((await listar(ipB)).length, 0);
 
-  // El cierre de vehículos no presume la salida física del conductor.
-  ok(await enviar("/vehiculos/salidas", { idIngreso: vehiculo.id, revision: vehiculo.revision, salida: salida() }, { archivos }));
+  // Los clientes antiguos no confirman el DNI de salida: no presumir que es el de ingreso.
+  const salidaAntigua = ok(await enviar("/vehiculos/salidas", { idIngreso: vehiculo.id, revision: vehiculo.revision, salida: salida() }, { archivos }));
+  assert.equal(salidaAntigua.salida.estadoPersonal, "DNI_NO_CONFIRMADO");
   assert.equal((await listar()).length, 1);
   ok(await enviar("/personal/salidas-grupo", { personas: [{ id: persona.id, revision: persona.revision, salida: "2026-10-27T10:00" }] }));
   assert.equal((await listar()).length, 0);
@@ -1326,4 +1327,121 @@ test("ingreso vehicular reutiliza también un ingreso manual abierto sin modific
   assert.equal(vehiculo.personalIngresoId, manual.id);
   const vigente = (await obtener(`/personal/${manual.id}`)).body.registro;
   assert.deepEqual(vigente, manual);
+});
+
+test("la salida por DNI cierra al conductor real aunque cambie de vehículo", async () => {
+  const dniA = "90000911", dniB = "90000912";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (911,$1,'CONDUCTOR A'),(912,$2,'CONDUCTOR B')", [dniA,dniB]);
+  const archivos = cinco();
+  const a = ok(await enviar("/vehiculos/ingresos", ingreso("CAM001", { dni: dniA }), { archivos }));
+  const b = ok(await enviar("/vehiculos/ingresos", ingreso("CAM002", { dni: dniB }), { archivos }));
+  const clave = randomUUID();
+  const cierreA = { idIngreso: b.id, revision: b.revision, salida: salida({ dni: dniA, conductor: "CONDUCTOR A" }) };
+  const salidaA = ok(await enviar("/vehiculos/salidas", cierreA, { archivos, clave }));
+  assert.equal(salidaA.dni, dniB); // No cambia el conductor del ingreso vehicular.
+  assert.equal(salidaA.salida.dni, dniA);
+  assert.equal(salidaA.salida.estadoPersonal, "REGISTRADA");
+  assert.equal(salidaA.salida.personalIngresoId, a.personalIngresoId);
+  const personalA = (await obtener(`/personal/${a.personalIngresoId}`)).body.registro;
+  const personalB = (await obtener(`/personal/${b.personalIngresoId}`)).body.registro;
+  assert.equal(personalA.estado, "Salida registrada");
+  assert.equal(personalA.salida, cierreA.salida.fecha);
+  assert.equal(personalA.vehiculoIngresoId, a.id);
+  assert.equal(personalA.vehiculoSalidaId, b.id);
+  assert.equal(personalA.placa, "CAM-001");
+  assert.equal(personalA.placaSalida, "CAM-002");
+  assert.equal(personalA.agenteSalida, cierreA.salida.agente);
+  assert.equal(personalB.estado, "En instalaciones");
+  assert.equal((await obtener(`/vehiculos/${a.id}`)).body.registro.estado, "En base");
+  assert.equal((await obtener(`/personal?estado=En%20instalaciones&buscar=${dniA}`)).body.registros.length, 0);
+
+  const cierreB = ok(await enviar("/vehiculos/salidas", {
+    idIngreso: a.id, revision: a.revision, salida: salida({ dni: dniB, conductor: "CONDUCTOR B" }),
+  }, { archivos }));
+  assert.equal(cierreB.salida.personalIngresoId, b.personalIngresoId);
+  assert.equal((await obtener(`/personal/${b.personalIngresoId}`)).body.registro.placaSalida, "CAM-001");
+
+  // Reintentar la operación anterior no debe cerrar un ingreso personal nuevo.
+  const reingreso = ok(await enviar("/vehiculos/ingresos", ingreso("CAM002", { dni: dniA, fecha: "2026-10-27T11:00" }), { archivos }));
+  assert.notEqual(reingreso.personalIngresoId, a.personalIngresoId);
+  const reintento = await enviar("/vehiculos/salidas", cierreA, { archivos, clave });
+  assert.equal(reintento.status, 200);
+  assert.equal(reintento.body.registro.salida.personalIngresoId, a.personalIngresoId);
+  assert.equal((await obtener(`/personal/${reingreso.personalIngresoId}`)).body.registro.estado, "En instalaciones");
+  assert.equal((await obtener(`/personal/${a.personalIngresoId}`)).body.registro.revision, 2);
+});
+
+test("salida con el mismo conductor: rollback conjunto, confirmación única y salida de la lista", async () => {
+  const dni = "90000913";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (913,$1,'CONDUCTOR C')", [dni]);
+  const archivos = cinco();
+  const entrada = ok(await enviar("/vehiculos/ingresos", ingreso("MIS001", { dni }), { archivos }));
+  const datos = { idIngreso: entrada.id, revision: entrada.revision, salida: salida({ dni, conductor: "CONDUCTOR C" }) };
+  const clave = randomUUID();
+  fallarFoto = intentos + 1;
+  try {
+    const fallo = await enviar("/vehiculos/salidas", datos, { archivos, clave });
+    assert.equal(fallo.status, 502);
+  } finally { fallarFoto = 0; }
+  assert.equal((await obtener(`/personal/${entrada.personalIngresoId}`)).body.registro.estado, "En instalaciones");
+  assert.equal((await obtener(`/vehiculos/${entrada.id}`)).body.registro.estado, "En base");
+  const vehiculo = ok(await enviar("/vehiculos/salidas", datos, { archivos, clave }));
+  assert.equal(vehiculo.salida.estadoPersonal, "REGISTRADA");
+  const persona = (await obtener(`/personal/${entrada.personalIngresoId}`)).body.registro;
+  assert.equal(persona.vehiculoSalidaId, entrada.id);
+  assert.equal(persona.estado, "Salida registrada");
+  assert.equal(persona.revision, 2);
+  assert.equal((await enviar("/vehiculos/salidas", datos, { archivos, clave })).status, 200);
+  assert.equal((await obtener(`/personal?estado=En%20instalaciones&buscar=${dni}`)).body.registros.length, 0);
+  assert.equal((await enviar("/personal/salidas-grupo", { personas: [{ id: persona.id, revision: persona.revision, salida: datos.salida.fecha }] })).status, 409);
+});
+
+test("salida independiente cierra ingreso manual y conserva firma e historial personal", async () => {
+  const dni = "90000914";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (914,$1,'CONDUCTOR D')", [dni]);
+  const manual = ok(await enviar("/personal/ingresos", {
+    fecha:"2026-10-27T07:00",nombre:"CONDUCTOR D",dni,operacion:"Operación",motivo:"Trabajo",agente:"AB",
+  }));
+  const firmado = ok(await enviar(`/personal/${manual.id}/firma`, { revision: manual.revision, conformidad:true }, { archivos:[["firma",png,"firma.png"]] }));
+  const libre = independiente("MAN001");
+  libre.identificacion.dni = dni;
+  const v = ok(await enviar("/vehiculos/salidas", libre, { archivos: cinco() }));
+  assert.equal(v.ingresoRegistrado,false);
+  assert.equal(v.salida.estadoPersonal,"REGISTRADA");
+  assert.equal(v.salida.personalIngresoId,manual.id);
+  const p = (await obtener(`/personal/${manual.id}`)).body.registro;
+  assert.equal(p.estado,"Salida registrada");
+  assert.equal(p.fecha,manual.fecha);
+  assert.equal(p.motivo,manual.motivo);
+  assert.deepEqual(p.firmaIngreso,firmado.firmaIngreso);
+});
+
+test("salida vehicular advierte cuando no hay ingreso personal válido, sin inventar registros", async () => {
+  const dniSin = "90000915", dniOtra = "90000916", dniPosterior = "90000917";
+  await pool.query("INSERT INTO public.personal(id,dni,nombre_completo) VALUES (915,$1,'SIN INGRESO'),(916,$2,'OTRA BASE'),(917,$3,'INGRESO POSTERIOR')", [dniSin,dniOtra,dniPosterior]);
+  const manual = (dni,fecha) => ({dni,fecha,nombre:"CONDUCTOR",operacion:"Operación",motivo:"Trabajo",agente:"AB"});
+  const otra = ok(await enviar("/personal/ingresos", manual(dniOtra,"2026-10-27T07:00"), {ip:ipB}));
+  const posterior = ok(await enviar("/personal/ingresos", manual(dniPosterior,"2026-10-27T12:00")));
+  const antes = await cuenta("registros");
+  for (const [placa,dni,estado] of [
+    ["AVI001",dniSin,"SIN_INGRESO"],
+    ["AVI002",dniOtra,"OTRA_BASE"],
+    ["AVI003",dniPosterior,"FECHA_ANTERIOR"],
+  ]) {
+    const libre = independiente(placa);
+    libre.identificacion.dni = dni;
+    const v = ok(await enviar("/vehiculos/salidas", libre, { archivos: cinco() }));
+    assert.equal(v.salida.estadoPersonal,estado);
+    assert.equal(v.salida.personalIngresoId,undefined);
+    assert.equal(v.estado,"Salida registrada");
+    assert.equal((await obtener(`/vehiculos/${v.id}`)).body.registro.salida.estadoPersonal,estado);
+  }
+  assert.equal(await cuenta("registros"),antes);
+  assert.equal((await obtener(`/personal/${otra.id}`,ipB)).body.registro.estado,"En instalaciones");
+  assert.equal((await obtener(`/personal/${posterior.id}`)).body.registro.estado,"En instalaciones");
+
+  const contradictoria = independiente("AVI004");
+  contradictoria.identificacion.dni = dniSin;
+  contradictoria.salida = salida({dni:dniPosterior,conductor:"CONDUCTOR"});
+  assert.equal((await enviar("/vehiculos/salidas",contradictoria,{archivos:cinco()})).status,422);
 });

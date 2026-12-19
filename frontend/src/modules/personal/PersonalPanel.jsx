@@ -92,7 +92,7 @@ export default function PersonalPanel({ onBloqueo, solicitud }) {
       setMensaje(`${marcados.length} ${c.vista==='ingresos'?'ingreso(s)':'salida(s)'} guardado(s).`); volver();
     } catch(e){setError(e.message)} finally{enCurso.current=false;setCargando(false)}
   }
-  const camposDetalle=[{nombre:'base',etiqueta:'Base'},{nombre:'nombre',etiqueta:'Nombre'},{nombre:'dni',etiqueta:'DNI'},{nombre:'fecha',etiqueta:'Ingreso'},{nombre:'motivo',etiqueta:'Motivo'},...(c.seleccionado?.vehiculoIngresoId ? [{nombre:'placa',etiqueta:'Vehículo de ingreso'}] : []),{nombre:'agente',etiqueta:'Agente'},{nombre:'operacion',etiqueta:'Cliente / Operación'},{nombre:'salida',etiqueta:'Salida'}];
+  const camposDetalle=[{nombre:'base',etiqueta:'Base'},{nombre:'nombre',etiqueta:'Nombre'},{nombre:'dni',etiqueta:'DNI'},{nombre:'fecha',etiqueta:'Ingreso'},{nombre:'motivo',etiqueta:'Motivo'},...(c.seleccionado?.vehiculoIngresoId ? [{nombre:'placa',etiqueta:'Vehículo de ingreso'}] : []),{nombre:'agente',etiqueta:'Agente'},{nombre:'operacion',etiqueta:'Cliente / Operación'},{nombre:'salida',etiqueta:'Salida'},...(c.seleccionado?.vehiculoSalidaId ? [{nombre:'placaSalida',etiqueta:'Vehículo de salida'},{nombre:'agenteSalida',etiqueta:'Agente de salida'}] : [])];
   return <MarcoControl titulo="Ingreso y salida de personal" control={{...c, recargar: () => Promise.all([c.recargar(), cargarAccesos()])}}>
     {mensaje && c.vista==='lista' && <p className="mensaje-exito" role="status">{mensaje}</p>}
     {error && <p className="mensaje-error" role="alert">{error}</p>}
